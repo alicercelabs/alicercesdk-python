@@ -26,11 +26,12 @@ class CEP:
     def __init__(self, client) -> None:
         self._client = client
 
-    def get(self, cep: str, *, ddd: bool = False, rota: bool = False) -> dict[str, Any]:
-        """Looks up an address by CEP (Brazilian postal code)."""
-        return self._client.request(
-            "GET", f"/api/v1/cep/{cep}", params={"ddd": ddd or None, "rota": rota or None}
-        )
+    def get(self, cep: str, *, ddd: bool = False) -> dict[str, Any]:
+        """Looks up an address by CEP (Brazilian postal code). The
+        response uses ``municipio``, not ``cidade``, for the city name —
+        ``cidade`` is only a query parameter on ``search()``/
+        ``neighborhoods()``, never a response field."""
+        return self._client.request("GET", f"/api/v1/cep/{cep}", params={"ddd": ddd or None})
 
     def search(self, uf: str, cidade: str, logradouro: str) -> list[dict[str, Any]]:
         """Reverse lookup: street name -> CEPs, when you don't have the
@@ -56,9 +57,12 @@ class CEP:
             "GET", f"/api/v1/cep/distance/{origem}/{destino}", params={"rota": rota or None}
         )
 
-    def bulk(self, ceps: list[str]) -> dict[str, Any]:
+    def bulk(self, ceps: list[str]) -> list[dict[str, Any]]:
         """Looks up several CEPs in one call. Costs one rate-limit unit
-        per CEP requested, not one per call — see the CEP docs page."""
+        per CEP requested, not one per call — see the CEP docs page.
+        Returns a list of ``{"cep": ..., "endereco": {...}}`` (or
+        ``{"cep": ..., "erro": "..."}`` for CEPs that failed), one entry
+        per CEP requested, same order as the input."""
         return self._client.request("POST", "/api/v1/cep/lote", json={"ceps": ceps})
 
 

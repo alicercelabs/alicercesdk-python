@@ -74,7 +74,6 @@ def test_none_params_are_dropped_not_sent_as_literal_none(server):
     handler.routes["GET /api/v1/cep/01310100"] = (200, envelope({}), "application/json")
 
     client = AlicerceLabs(api_key="tok", api_base=base)
-    client.cep.get("01310100")  # ddd/rota both default False -> None -> dropped
+    client.cep.get("01310100")  # ddd defaults False -> None -> dropped
 
     assert "ddd" not in handler.last_request["path"]
-    assert "rota" not in handler.last_request["path"]

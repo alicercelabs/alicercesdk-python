@@ -23,6 +23,9 @@ class Cron:
         return self._client.request("GET", f"/api/v1/cron/jobs/{job_id}")
 
     def update(self, job_id: str, **fields: Any) -> dict[str, Any]:
+        """PUT semantics: this replaces the whole job, not a partial
+        patch — pass every field ``create()`` requires, not just the one
+        changing."""
         return self._client.request("PUT", f"/api/v1/cron/jobs/{job_id}", json=fields)
 
     def delete(self, job_id: str) -> None:
@@ -58,6 +61,8 @@ class UpTime:
         return self._client.request("GET", f"/api/v1/uptime/monitors/{monitor_id}")
 
     def update(self, monitor_id: str, **fields: Any) -> dict[str, Any]:
+        """PUT semantics, same deal as ``Cron.update``: whole-resource
+        replace, not a partial patch."""
         return self._client.request("PUT", f"/api/v1/uptime/monitors/{monitor_id}", json=fields)
 
     def delete(self, monitor_id: str) -> None:

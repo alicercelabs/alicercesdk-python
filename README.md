@@ -1,6 +1,9 @@
 # alicercelabs (Python)
 
-SDK oficial em Python para a [AlicerceLabs](https://alicercelabs.com.br) — infra básica de API pra quem constrói no Brasil (IP, CEP, DNS, email, filas, banco de dados edge, execução de WASM e mais, todas atrás de uma autenticação e um formato de resposta só).
+[![CI](https://github.com/alicercelabs/alicercesdk-python/actions/workflows/ci.yml/badge.svg)](https://github.com/alicercelabs/alicercesdk-python/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/alicercelabs/alicercesdk-python/main/.github/badges/coverage.json)](https://github.com/alicercelabs/alicercesdk-python/actions/workflows/ci.yml)
+
+SDK oficial em Python para a [AlicerceLabs](https://alicercelabs.com.br): IP, CEP, DNS, email, filas, banco de dados edge, execução de WASM e o resto das 16 APIs, todas atrás da mesma autenticação e do mesmo formato de resposta.
 
 ```bash
 pip install git+https://github.com/alicercelabs/alicercesdk-python
@@ -17,7 +20,7 @@ endereco = client.cep.get("01310100")
 print(endereco["logradouro"])  # "Avenida Paulista"
 ```
 
-Ainda não tem uma chave? Registre e já comece a usar o client — o token vem preenchido sozinho:
+Sem chave ainda? Registre e já comece a usar o client, o token vem preenchido sozinho:
 
 ```python
 client = AlicerceLabs()
@@ -50,11 +53,11 @@ Um atributo por API, todos no mesmo client:
 | `client.auth` | Registro, login, perfil |
 | `client.account` | Suas próprias API keys e analytics de uso |
 
-Documentação completa de cada API, com todos os parâmetros: [alicercelabs.com.br](https://alicercelabs.com.br).
+Cada parâmetro e cada campo de resposta está documentado em [alicercelabs.com.br](https://alicercelabs.com.br).
 
 ## Exemplos
 
-**Ver seus próprios dados de conta e uso** (o que motivou a pergunta "dá pra ver analytics próprio?" — dá):
+**Ver seus próprios dados de conta e uso:**
 
 ```python
 me = client.auth.me()
@@ -69,13 +72,13 @@ for linha in uso:
 
 ```python
 nova = client.account.api_keys.create("ci-pipeline")
-print(nova["key"])  # só aparece aqui — salve agora
+print(nova["key"])  # só aparece aqui, salve agora
 
 for k in client.account.api_keys.list():
     print(k["name"], k["active"])
 ```
 
-**KV, Queue, Edge DB** (as três APIs de dado):
+**KV, Queue, Edge DB:**
 
 ```python
 client.kv.put("tema", "escuro", ttl_seconds=3600)
@@ -90,7 +93,7 @@ resultado = client.edgedb.query("meubanco", "SELECT * FROM t")
 print(resultado["rows"])
 ```
 
-**Endpoints que devolvem arquivo** (QRCode, Imagem, Templating, Functions `invoke`) devolvem um `BinaryResponse`:
+**Endpoints que devolvem arquivo** (QRCode, Imagem, Templating, Functions `invoke`) devolvem um `BinaryResponse`, não o envelope JSON de sempre:
 
 ```python
 qr = client.qrcode.generate("https://alicercelabs.com.br", size=512)
@@ -104,7 +107,7 @@ fatura = client.templating.invoice(
 fatura.save("fatura.pdf")
 ```
 
-**Functions** (WASM, qualquer linguagem que compile pra WASI — incluindo Go puro):
+**Functions** (WASM, qualquer linguagem que compile pra WASI, incluindo Go puro):
 
 ```python
 with open("minha_funcao.wasm", "rb") as f:
@@ -116,7 +119,7 @@ print(resposta.content.decode())
 
 ## Erros
 
-Toda chamada com falha levanta uma exceção tipada por status HTTP — todas herdam de `AlicerceLabsError`:
+Toda chamada com falha levanta uma exceção tipada por status HTTP. Todas herdam de `AlicerceLabsError`:
 
 ```python
 from alicercelabs import AlicerceLabsError, NotFoundError, RateLimitError
@@ -146,17 +149,34 @@ except AlicerceLabsError as e:
 client = AlicerceLabs(
     api_key="alk_...",
     api_base="https://api.alicercelabs.com.br",      # padrão
-    account_base="https://app.alicercelabs.com.br",  # padrão — usado só por client.account.*
+    account_base="https://app.alicercelabs.com.br",  # padrão, usado só por client.account.*
     timeout=30,
 )
 ```
+
+`account_base` existe separado de `api_base` porque API keys e analytics de uso vivem no backend do painel, não no host das APIs de produto. Não precisa pensar nisso no dia a dia, o SDK já manda cada chamada pro host certo.
 
 ## Desenvolvimento
 
 ```bash
 pip install -e ".[dev]"
-pytest
+pytest                    # unitários (~96% de cobertura de linhas)
+pytest --cov=alicercelabs --cov-report=term-missing
 ```
+
+Os testes sobem um servidor HTTP real (`http.server`, numa thread, não um mock) e batem nele, um teste por método de API. É o mesmo servidor que a suíte usa pra validar autenticação, encoding de query params e mapeamento de erro.
+
+### Testes de integração
+
+`tests/test_integration.py` bate numa instância real da AlicerceLabs (produção por padrão), usando a mesma API pública que qualquer chamador usaria. Ele registra uma conta descartável de verdade, cria e apaga recursos de verdade (chaves KV, uma fila, um Edge DB, um job de cron, um monitor de uptime, uma função, uma API key) e no fim apaga a própria conta. Por isso é opt-in em dois níveis: a marca `integration` (excluída por padrão via `addopts` do `pytest.ini`) e a variável `ALICERCELABS_INTEGRATION`:
+
+```bash
+ALICERCELABS_INTEGRATION=1 pytest -m integration -v
+```
+
+`ALICERCELABS_API_BASE`/`ALICERCELABS_ACCOUNT_BASE` apontam pra uma instância self-hosted em vez de produção, se for o caso. No CI, esse workflow (`integration.yml`) só roda manualmente (`workflow_dispatch`), nunca em todo push.
+
+Não testado de propósito: `cron.worker_start`/`worker_stop` e `uptime.worker_start`/`worker_stop`. Esses controlam um daemon compartilhado por toda a instância, não algo isolado à conta de teste, então pará-lo aqui afetaria usuários de verdade. `worker_status` (só leitura) é testado no lugar deles.
 
 ## Licença
 

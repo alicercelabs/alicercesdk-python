@@ -1,7 +1,9 @@
-"""One representative call per resource file, proving each group's
-wiring — method name, HTTP verb, path, and unwrapping — is correct. The
-request/error-handling machinery itself is covered exhaustively in
-test_client.py, so this file doesn't re-test that per endpoint.
+"""One test per API method — every endpoint the SDK exposes gets a route
+and a real HTTP request through the threaded test server in conftest.py.
+test_client.py covers the request/error-handling machinery itself (auth
+header, param encoding, error mapping) — this file is just breadth: 62
+methods, 62 checks that the right verb hits the right path and unwraps
+the right field.
 """
 
 from __future__ import annotations
@@ -15,7 +17,24 @@ def client_for(server):
     return AlicerceLabs(api_key="tok", api_base=base, account_base=base)
 
 
-# ---- lookups.py ----
+# ---- ip ----
+
+
+def test_ip_lookup(server):
+    handler, base = server
+    handler.routes["GET /api/v1/ip/8.8.8.8"] = (200, envelope({"ip": "8.8.8.8", "country": "US"}), "application/json")
+    result = client_for(server).ip.lookup("8.8.8.8")
+    assert result["country"] == "US"
+
+
+def test_ip_self(server):
+    handler, base = server
+    handler.routes["GET /api/v1/ip/self"] = (200, envelope({"ip": "203.0.113.9"}), "application/json")
+    result = client_for(server).ip.self()
+    assert result["ip"] == "203.0.113.9"
+
+
+# ---- cep ----
 
 
 def test_cep_get(server):
@@ -29,6 +48,127 @@ def test_cep_get(server):
     assert result["logradouro"] == "Avenida Paulista"
 
 
+def test_cep_search(server):
+    handler, base = server
+    handler.routes["GET /api/v1/cep/busca"] = (200, envelope([{"cep": "01310100"}]), "application/json")
+    result = client_for(server).cep.search("SP", "São Paulo", "Avenida Paulista")
+    assert result[0]["cep"] == "01310100"
+
+
+def test_cep_cities(server):
+    handler, base = server
+    handler.routes["GET /api/v1/cep/cidades"] = (200, envelope(["São Paulo", "Campinas"]), "application/json")
+    result = client_for(server).cep.cities("SP")
+    assert result == ["São Paulo", "Campinas"]
+
+
+def test_cep_neighborhoods(server):
+    handler, base = server
+    handler.routes["GET /api/v1/cep/bairros"] = (200, envelope(["Bela Vista", "Jardins"]), "application/json")
+    result = client_for(server).cep.neighborhoods("SP", "São Paulo")
+    assert result == ["Bela Vista", "Jardins"]
+
+
+def test_cep_distance(server):
+    handler, base = server
+    handler.routes["GET /api/v1/cep/distance/01310100/13083010"] = (
+        200,
+        envelope({"distance_km": 96.4}),
+        "application/json",
+    )
+    result = client_for(server).cep.distance("01310100", "13083010")
+    assert result["distance_km"] == 96.4
+
+
+def test_cep_bulk(server):
+    handler, base = server
+    handler.routes["POST /api/v1/cep/lote"] = (
+        200,
+        envelope([{"cep": "01310100", "endereco": {"logradouro": "Avenida Paulista"}}]),
+        "application/json",
+    )
+    result = client_for(server).cep.bulk(["01310100"])
+    assert "01310100" in handler.last_request["body"].decode()
+    assert result[0]["endereco"]["logradouro"] == "Avenida Paulista"
+
+
+# ---- dns ----
+
+
+def test_dns_lookup(server):
+    handler, base = server
+    handler.routes["GET /api/v1/dns/exemplo.com"] = (200, envelope({"domain": "exemplo.com"}), "application/json")
+    result = client_for(server).dns.lookup("exemplo.com")
+    assert result["domain"] == "exemplo.com"
+
+
+# ---- email ----
+
+
+def test_email_verify(server):
+    handler, base = server
+    handler.routes["GET /api/v1/email/verify"] = (
+        200,
+        envelope({"email": "gente@exemplo.com", "valid": True}),
+        "application/json",
+    )
+    result = client_for(server).email.verify("gente@exemplo.com")
+    assert result["valid"] is True
+
+
+# ---- ssl ----
+
+
+def test_ssl_check(server):
+    handler, base = server
+    handler.routes["GET /api/v1/ssl/exemplo.com"] = (
+        200,
+        envelope({"domain": "exemplo.com", "is_valid": True}),
+        "application/json",
+    )
+    result = client_for(server).ssl.check("exemplo.com")
+    assert result["is_valid"] is True
+
+
+# ---- maps ----
+
+
+def test_maps_geocode(server):
+    handler, base = server
+    handler.routes["GET /api/v1/maps/geocode"] = (
+        200,
+        envelope({"address": "Avenida Paulista, 1000", "lat": -23.56}),
+        "application/json",
+    )
+    result = client_for(server).maps.geocode("Avenida Paulista, 1000")
+    assert result["lat"] == -23.56
+
+
+def test_maps_reverse(server):
+    handler, base = server
+    handler.routes["GET /api/v1/maps/reverse"] = (
+        200,
+        envelope({"address": "Avenida Paulista, 1000"}),
+        "application/json",
+    )
+    result = client_for(server).maps.reverse(-23.56, -46.65)
+    assert result["address"] == "Avenida Paulista, 1000"
+
+
+def test_maps_route(server):
+    handler, base = server
+    handler.routes["GET /api/v1/maps/route"] = (
+        200,
+        envelope({"distance_km": 12.3, "duration_min": 25}),
+        "application/json",
+    )
+    result = client_for(server).maps.route("-23.56,-46.65", "-23.5,-46.6")
+    assert result["duration_min"] == 25
+
+
+# ---- trust ----
+
+
 def test_trust_check_passes_cnpj_query_param(server):
     handler, base = server
     handler.routes["GET /api/v1/trust/exemplo.com"] = (200, envelope({"score": 90}), "application/json")
@@ -36,7 +176,14 @@ def test_trust_check_passes_cnpj_query_param(server):
     assert "cnpj=00000000000000" in handler.last_request["path"]
 
 
-# ---- storage.py ----
+# ---- kv ----
+
+
+def test_kv_list(server):
+    handler, base = server
+    handler.routes["GET /api/v1/kv"] = (200, envelope({"keys": ["tema"], "total": 1}), "application/json")
+    result = client_for(server).kv.list()
+    assert result["keys"] == ["tema"]
 
 
 def test_kv_put_then_get(server):
@@ -49,6 +196,23 @@ def test_kv_put_then_get(server):
     assert client.kv.get("tema") == "escuro"
 
 
+def test_kv_delete(server):
+    handler, base = server
+    handler.routes["DELETE /api/v1/kv/tema"] = (200, envelope({}), "application/json")
+    client_for(server).kv.delete("tema")
+    assert handler.last_request["method"] == "DELETE"
+
+
+# ---- queue ----
+
+
+def test_queue_push(server):
+    handler, base = server
+    handler.routes["POST /api/v1/queue/fila/push"] = (200, envelope({}), "application/json")
+    client_for(server).queue.push("fila", "pedido-123")
+    assert b"pedido-123" in handler.last_request["body"]
+
+
 def test_queue_pull_returns_none_on_empty(server):
     handler, base = server
     handler.routes["POST /api/v1/queue/fila/pull"] = (
@@ -59,7 +223,61 @@ def test_queue_pull_returns_none_on_empty(server):
     assert client_for(server).queue.pull("fila") is None
 
 
-# ---- jobs.py ----
+def test_queue_stats(server):
+    handler, base = server
+    handler.routes["GET /api/v1/queue/fila/stats"] = (200, envelope({"name": "fila", "depth": 3}), "application/json")
+    result = client_for(server).queue.stats("fila")
+    assert result["depth"] == 3
+
+
+def test_queue_delete(server):
+    handler, base = server
+    handler.routes["DELETE /api/v1/queue/fila"] = (200, envelope({}), "application/json")
+    client_for(server).queue.delete("fila")
+    assert handler.last_request["method"] == "DELETE"
+
+
+# ---- edgedb ----
+
+
+def test_edgedb_list(server):
+    handler, base = server
+    handler.routes["GET /api/v1/edgedb"] = (
+        200,
+        envelope({"databases": [{"name": "meubanco", "size_bytes": 4096}]}),
+        "application/json",
+    )
+    result = client_for(server).edgedb.list()
+    assert result[0]["name"] == "meubanco"
+
+
+def test_edgedb_query(server):
+    handler, base = server
+    handler.routes["POST /api/v1/edgedb/meubanco/query"] = (
+        200,
+        envelope({"columns": ["id", "nome"], "rows": [[1, "Fulano"]]}),
+        "application/json",
+    )
+    result = client_for(server).edgedb.query("meubanco", "SELECT * FROM t")
+    assert len(result["columns"]) == 2
+    assert len(result["rows"]) == 1
+
+
+def test_edgedb_delete(server):
+    handler, base = server
+    handler.routes["DELETE /api/v1/edgedb/meubanco"] = (200, envelope({}), "application/json")
+    client_for(server).edgedb.delete("meubanco")
+    assert handler.last_request["method"] == "DELETE"
+
+
+# ---- cron ----
+
+
+def test_cron_create(server):
+    handler, base = server
+    handler.routes["POST /api/v1/cron/jobs"] = (200, envelope({"id": "1", "name": "job"}), "application/json")
+    result = client_for(server).cron.create(name="job", schedule="@daily")
+    assert result["id"] == "1"
 
 
 def test_cron_list(server):
@@ -69,7 +287,134 @@ def test_cron_list(server):
     assert jobs[0]["name"] == "job"
 
 
-# ---- media.py (binary responses) ----
+def test_cron_get(server):
+    handler, base = server
+    handler.routes["GET /api/v1/cron/jobs/1"] = (200, envelope({"id": "1", "name": "job"}), "application/json")
+    result = client_for(server).cron.get("1")
+    assert result["id"] == "1"
+
+
+def test_cron_update(server):
+    handler, base = server
+    handler.routes["PUT /api/v1/cron/jobs/1"] = (200, envelope({"id": "1", "name": "job-renomeado"}), "application/json")
+    result = client_for(server).cron.update("1", name="job-renomeado")
+    assert result["name"] == "job-renomeado"
+
+
+def test_cron_delete(server):
+    handler, base = server
+    handler.routes["DELETE /api/v1/cron/jobs/1"] = (200, envelope({}), "application/json")
+    client_for(server).cron.delete("1")
+    assert handler.last_request["method"] == "DELETE"
+
+
+def test_cron_trigger(server):
+    handler, base = server
+    handler.routes["POST /api/v1/cron/jobs/1/trigger"] = (200, envelope({}), "application/json")
+    client_for(server).cron.trigger("1")
+    assert handler.last_request["path"] == "/api/v1/cron/jobs/1/trigger"
+
+
+def test_cron_worker_status(server):
+    handler, base = server
+    handler.routes["GET /api/v1/cron/worker/status"] = (200, envelope({"running": True}), "application/json")
+    result = client_for(server).cron.worker_status()
+    assert result["running"] is True
+
+
+def test_cron_worker_start(server):
+    handler, base = server
+    handler.routes["POST /api/v1/cron/worker/start"] = (200, envelope({}), "application/json")
+    client_for(server).cron.worker_start()
+    assert handler.last_request["path"] == "/api/v1/cron/worker/start"
+
+
+def test_cron_worker_stop(server):
+    handler, base = server
+    handler.routes["POST /api/v1/cron/worker/stop"] = (200, envelope({}), "application/json")
+    client_for(server).cron.worker_stop()
+    assert handler.last_request["path"] == "/api/v1/cron/worker/stop"
+
+
+# ---- uptime ----
+
+
+def test_uptime_create(server):
+    handler, base = server
+    handler.routes["POST /api/v1/uptime/monitors"] = (
+        200,
+        envelope({"id": "1", "url": "https://exemplo.com"}),
+        "application/json",
+    )
+    result = client_for(server).uptime.create("https://exemplo.com")
+    assert result["id"] == "1"
+
+
+def test_uptime_list(server):
+    handler, base = server
+    handler.routes["GET /api/v1/uptime/monitors"] = (
+        200,
+        envelope([{"id": "1", "url": "https://exemplo.com"}]),
+        "application/json",
+    )
+    result = client_for(server).uptime.list()
+    assert result[0]["id"] == "1"
+
+
+def test_uptime_get(server):
+    handler, base = server
+    handler.routes["GET /api/v1/uptime/monitors/1"] = (
+        200,
+        envelope({"id": "1", "url": "https://exemplo.com"}),
+        "application/json",
+    )
+    result = client_for(server).uptime.get("1")
+    assert result["url"] == "https://exemplo.com"
+
+
+def test_uptime_update(server):
+    handler, base = server
+    handler.routes["PUT /api/v1/uptime/monitors/1"] = (200, envelope({"id": "1", "interval_sec": 60}), "application/json")
+    result = client_for(server).uptime.update("1", interval_sec=60)
+    assert result["interval_sec"] == 60
+
+
+def test_uptime_delete(server):
+    handler, base = server
+    handler.routes["DELETE /api/v1/uptime/monitors/1"] = (200, envelope({}), "application/json")
+    client_for(server).uptime.delete("1")
+    assert handler.last_request["method"] == "DELETE"
+
+
+def test_uptime_checks(server):
+    handler, base = server
+    handler.routes["GET /api/v1/uptime/monitors/1/checks"] = (200, envelope([{"status": 200}]), "application/json")
+    result = client_for(server).uptime.checks("1")
+    assert result[0]["status"] == 200
+
+
+def test_uptime_worker_status(server):
+    handler, base = server
+    handler.routes["GET /api/v1/uptime/worker/status"] = (200, envelope({"running": True}), "application/json")
+    result = client_for(server).uptime.worker_status()
+    assert result["running"] is True
+
+
+def test_uptime_worker_start(server):
+    handler, base = server
+    handler.routes["POST /api/v1/uptime/worker/start"] = (200, envelope({}), "application/json")
+    client_for(server).uptime.worker_start()
+    assert handler.last_request["path"] == "/api/v1/uptime/worker/start"
+
+
+def test_uptime_worker_stop(server):
+    handler, base = server
+    handler.routes["POST /api/v1/uptime/worker/stop"] = (200, envelope({}), "application/json")
+    client_for(server).uptime.worker_stop()
+    assert handler.last_request["path"] == "/api/v1/uptime/worker/stop"
+
+
+# ---- media (binary responses) ----
 
 
 def test_qrcode_generate_returns_binary_response(server):
@@ -94,7 +439,78 @@ def test_imagem_transform_requires_exactly_one_source():
         pass
 
 
-# ---- compute.py ----
+def test_imagem_transform(server):
+    handler, base = server
+    handler.routes["POST /api/v1/imagem/transform"] = (200, b"fakejpegbytes", "image/jpeg")
+    result = client_for(server).imagem.transform(url="https://exemplo.com/foto.jpg", resize="800x600")
+    assert result.content_type == "image/jpeg"
+    assert "resize=800x600" in handler.last_request["path"]
+
+
+def test_imagem_analyze_requires_exactly_one_source():
+    client = AlicerceLabs(api_key="tok")
+    try:
+        client.imagem.analyze()
+        assert False, "expected ValueError"
+    except ValueError:
+        pass
+
+
+def test_imagem_analyze(server):
+    handler, base = server
+    handler.routes["POST /api/v1/imagem/analyze"] = (
+        200,
+        envelope({"width": 800, "height": 600, "format": "jpeg"}),
+        "application/json",
+    )
+    result = client_for(server).imagem.analyze(url="https://exemplo.com/foto.jpg")
+    assert result["width"] == 800
+
+
+def test_templating_invoice(server):
+    handler, base = server
+    handler.routes["POST /api/v1/templating/invoice"] = (200, b"%PDF-fake", "application/pdf")
+    result = client_for(server).templating.invoice(
+        issuer={"name": "Minha Empresa"},
+        recipient={"name": "Cliente Exemplo"},
+        items=[{"description": "Consultoria", "quantity": 2, "unit_price": 500}],
+    )
+    assert result.content_type == "application/pdf"
+
+
+# ---- functions (compute) ----
+
+
+def test_functions_list(server):
+    handler, base = server
+    handler.routes["GET /api/v1/functions"] = (
+        200,
+        envelope({"functions": [{"name": "minha", "size_bytes": 2048}]}),
+        "application/json",
+    )
+    result = client_for(server).functions.list()
+    assert result[0]["name"] == "minha"
+
+
+def test_functions_get(server):
+    handler, base = server
+    handler.routes["GET /api/v1/functions/minha"] = (200, envelope({"name": "minha", "size_bytes": 2048}), "application/json")
+    result = client_for(server).functions.get("minha")
+    assert result["size_bytes"] == 2048
+
+
+def test_functions_deploy(server):
+    handler, base = server
+    handler.routes["PUT /api/v1/functions/minha"] = (200, envelope({"name": "minha", "size_bytes": 4096}), "application/json")
+    result = client_for(server).functions.deploy("minha", b"\x00asm")
+    assert result["name"] == "minha"
+
+
+def test_functions_delete(server):
+    handler, base = server
+    handler.routes["DELETE /api/v1/functions/minha"] = (200, envelope({}), "application/json")
+    client_for(server).functions.delete("minha")
+    assert handler.last_request["method"] == "DELETE"
 
 
 def test_functions_invoke_returns_binary_response(server):
@@ -104,7 +520,7 @@ def test_functions_invoke_returns_binary_response(server):
     assert result.content == b"ola de volta"
 
 
-# ---- account.py ----
+# ---- auth ----
 
 
 def test_auth_register_stores_token_on_client(server):
@@ -119,6 +535,36 @@ def test_auth_register_stores_token_on_client(server):
     assert client.api_key == "new-token"
 
 
+def test_auth_login_stores_token_on_client(server):
+    handler, base = server
+    handler.routes["POST /api/v1/user/login"] = (200, envelope({"token": "login-token"}), "application/json")
+    client = client_for(server)
+    token = client.auth.login("voce", "senha1234")
+    assert token == "login-token"
+    assert client.api_key == "login-token"
+
+
+def test_auth_me(server):
+    handler, base = server
+    handler.routes["GET /api/v1/user/me"] = (
+        200,
+        envelope({"id": 1, "username": "voce", "email": "voce@exemplo.com"}),
+        "application/json",
+    )
+    result = client_for(server).auth.me()
+    assert result["username"] == "voce"
+
+
+def test_auth_delete_account(server):
+    handler, base = server
+    handler.routes["DELETE /api/v1/user/me"] = (200, envelope({}), "application/json")
+    client_for(server).auth.delete_account()
+    assert handler.last_request["method"] == "DELETE"
+
+
+# ---- account ----
+
+
 def test_account_usage(server):
     handler, base = server
     handler.routes["GET /api/v1/account/usage"] = (
@@ -131,6 +577,20 @@ def test_account_usage(server):
     assert "days=7" in handler.last_request["path"]
 
 
+def test_account_change_password(server):
+    handler, base = server
+    handler.routes["POST /api/v1/account/password"] = (200, envelope({}), "application/json")
+    client_for(server).account.change_password("senha-antiga", "senha-nova")
+    assert b"senha-nova" in handler.last_request["body"]
+
+
+def test_account_api_keys_list(server):
+    handler, base = server
+    handler.routes["GET /api/v1/account/apikeys"] = (200, envelope([{"id": 1, "name": "ci"}]), "application/json")
+    result = client_for(server).account.api_keys.list()
+    assert result[0]["name"] == "ci"
+
+
 def test_account_api_keys_create(server):
     handler, base = server
     handler.routes["POST /api/v1/account/apikeys"] = (
@@ -140,3 +600,10 @@ def test_account_api_keys_create(server):
     )
     result = client_for(server).account.api_keys.create("ci")
     assert result["key"] == "alk_raw"
+
+
+def test_account_api_keys_revoke(server):
+    handler, base = server
+    handler.routes["DELETE /api/v1/account/apikeys/1"] = (200, envelope({}), "application/json")
+    client_for(server).account.api_keys.revoke(1)
+    assert handler.last_request["method"] == "DELETE"

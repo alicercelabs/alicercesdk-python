@@ -25,7 +25,7 @@ Repository = "https://github.com/alicercelabs/alicercesdk-python"
 Issues = "https://github.com/alicercelabs/alicercesdk-python/issues"
 
 [project.optional-dependencies]
-dev = ["pytest>=7.0", "responses>=0.23"]
+dev = ["pytest>=7.0", "pytest-cov>=4.0", "responses>=0.23"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/alicercelabs"]
