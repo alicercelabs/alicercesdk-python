@@ -1,8 +1,10 @@
 """A tiny real HTTP server (not a mocked transport) that the tests point
 the SDK at — same "test against something real" discipline the rest of
 AlicerceLabs is built with. ``routes`` maps ``"METHOD path"`` to a
-``(status, body_bytes, content_type)`` tuple; anything not registered
-answers 404 with the standard error envelope.
+``(status, body_bytes, content_type)`` tuple, or a 4-tuple with an extra
+``{header: value}`` dict as the last element when a test needs to check a
+custom response header; anything not registered answers 404 with the
+standard error envelope.
 """
 
 from __future__ import annotations
@@ -29,14 +31,20 @@ class _Handler(BaseHTTPRequestHandler):
             "body": body,
         }
         key = f"{self.command} {self.path.split('?')[0]}"
+        extra_headers: dict[str, str] = {}
         if key not in self.routes:
             status, payload, ctype = 404, json.dumps({"success": False, "error": "not found"}).encode(), "application/json"
         else:
-            status, payload, ctype = self.routes[key]
+            route = self.routes[key]
+            status, payload, ctype = route[:3]
+            if len(route) > 3:
+                extra_headers = route[3]
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         if status == 429:
             self.send_header("Retry-After", "60")
+        for name, value in extra_headers.items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(payload)
 

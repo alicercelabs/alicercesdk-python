@@ -99,6 +99,10 @@ print(resultado["rows"])
 qr = client.qrcode.generate("https://alicercelabs.com.br", size=512)
 qr.save("qrcode.png")
 
+pix = client.qrcode.pix(chave="11999999999", nome="Fulano de Tal", cidade="Sao Paulo", valor=10.50)
+pix.save("pix.png")
+print(pix.headers["x-pix-copia-cola"])  # o mesmo payload em texto, pro "copia e cola"
+
 fatura = client.templating.invoice(
     issuer={"name": "Minha Empresa"},
     recipient={"name": "Cliente Exemplo"},

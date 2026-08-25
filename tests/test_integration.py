@@ -240,6 +240,10 @@ def test_qrcode(client):
     result = client.qrcode.generate("https://alicercelabs.com.br", size=256)
     assert len(result.content) > 0
 
+    pix = client.qrcode.pix(chave="11999999999", nome="Fulano", cidade="Sao Paulo", valor=10.5)
+    assert len(pix.content) > 0
+    assert "br.gov.bcb.pix" in pix.headers["x-pix-copia-cola"]
+
 
 def test_imagem(client):
     # Reuse a freshly generated QR code instead of depending on an

@@ -425,6 +425,23 @@ def test_qrcode_generate_returns_binary_response(server):
     assert result.content_type == "image/png"
 
 
+def test_qrcode_pix_returns_binary_response_and_copia_cola(server):
+    handler, base = server
+    handler.routes["GET /api/v1/qrcode/pix"] = (
+        200,
+        b"\x89PNGfakepixbytes",
+        "image/png",
+        {"X-Pix-Copia-Cola": "00020101021126330014br.gov.bcb.pix...6304ABCD"},
+    )
+    result = client_for(server).qrcode.pix(chave="11999999999", nome="Fulano", cidade="Sao Paulo", valor=10.5)
+    assert result.content == b"\x89PNGfakepixbytes"
+    assert result.content_type == "image/png"
+    # case-insensitive on purpose: HTTP headers are, and the server sends lowercase over HTTP/2
+    assert result.headers["x-pix-copia-cola"] == "00020101021126330014br.gov.bcb.pix...6304ABCD"
+    assert "chave=11999999999" in handler.last_request["path"]
+    assert "valor=10.5" in handler.last_request["path"]
+
+
 def test_imagem_transform_requires_exactly_one_source():
     client = AlicerceLabs(api_key="tok")
     try:

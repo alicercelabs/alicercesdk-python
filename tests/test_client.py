@@ -77,3 +77,22 @@ def test_none_params_are_dropped_not_sent_as_literal_none(server):
     client.cep.get("01310100")  # ddd defaults False -> None -> dropped
 
     assert "ddd" not in handler.last_request["path"]
+
+
+def test_binary_response_headers_are_case_insensitive(server):
+    handler, base = server
+    handler.routes["GET /api/v1/qrcode"] = (
+        200,
+        b"\x89PNGfakepngbytes",
+        "image/png",
+        {"X-Request-Id": "abc123"},
+    )
+
+    client = AlicerceLabs(api_key="tok", api_base=base)
+    result = client.qrcode.generate("hello")
+
+    # the server (and HTTP/2 in general) may send this in any casing —
+    # requests already lowercases everything internally, so reading it
+    # back has to work regardless of how the caller spells it
+    assert result.headers["X-Request-Id"] == "abc123"
+    assert result.headers["x-request-id"] == "abc123"

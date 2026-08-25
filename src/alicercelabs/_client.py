@@ -11,7 +11,7 @@ errors are *always* the JSON envelope, even for raw-bytes endpoints.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Mapping
 
 import requests
 
@@ -26,11 +26,14 @@ class BinaryResponse:
     Functions invoke) returns. ``status_code`` and ``headers`` matter
     mainly for Functions' ``invoke`` — its status/headers are whatever the
     client's own function set, not a fixed content type like the others.
+    ``headers`` is case-insensitive on lookup (``headers["x-request-id"]``
+    and ``headers["X-Request-Id"]`` are the same key), matching how HTTP
+    headers actually work: the server can send any casing it wants.
     """
 
     __slots__ = ("content", "content_type", "status_code", "headers")
 
-    def __init__(self, content: bytes, content_type: str, status_code: int, headers: dict[str, str]) -> None:
+    def __init__(self, content: bytes, content_type: str, status_code: int, headers: Mapping[str, str]) -> None:
         self.content = content
         self.content_type = content_type
         self.status_code = status_code
@@ -156,7 +159,7 @@ class BaseClient:
             content=resp.content,
             content_type=resp.headers.get("Content-Type", "application/octet-stream"),
             status_code=resp.status_code,
-            headers=dict(resp.headers),
+            headers=resp.headers,  # requests.Response.headers is already case-insensitive
         )
 
 

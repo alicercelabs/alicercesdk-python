@@ -21,6 +21,41 @@ class QRCode:
             "GET", "/api/v1/qrcode", params={"data": data, "size": size}
         )
 
+    def pix(
+        self,
+        *,
+        chave: str,
+        nome: str,
+        cidade: str,
+        valor: float | None = None,
+        txid: str | None = None,
+        descricao: str | None = None,
+        size: int = 256,
+    ) -> BinaryResponse:
+        """Generates a static Pix QR code: builds the EMV/BR Code payload
+        from the recipient's key/name/city (plus optional amount/txid/
+        description) and renders it, same encoder and cache as
+        ``generate()``. Doesn't validate that ``chave`` actually exists,
+        that needs the Central Bank's DICT, out of scope here, only its
+        format and length.
+
+        The response's ``.headers["X-Pix-Copia-Cola"]`` carries the same
+        payload as plain text (the "copia e cola" code), for when you want
+        to show both."""
+        return self._client.request_raw(
+            "GET",
+            "/api/v1/qrcode/pix",
+            params={
+                "chave": chave,
+                "nome": nome,
+                "cidade": cidade,
+                "valor": valor,
+                "txid": txid,
+                "descricao": descricao,
+                "size": size,
+            },
+        )
+
 
 class Imagem:
     """Image transforms — see https://alicercelabs.com.br/apis/imagem for
