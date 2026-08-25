@@ -19,12 +19,16 @@ from conftest import envelope, error_envelope
 
 def test_successful_call_unwraps_data(server):
     handler, base = server
-    handler.routes["GET /api/v1/ip/8.8.8.8"] = (200, envelope({"ip": "8.8.8.8", "country": "US"}), "application/json")
+    handler.routes["GET /api/v1/ip/8.8.8.8"] = (
+        200,
+        envelope({"ip": "8.8.8.8", "version": 4, "scope": "public", "routable": True}),
+        "application/json",
+    )
 
     client = AlicerceLabs(api_key="tok", api_base=base)
     result = client.ip.lookup("8.8.8.8")
 
-    assert result == {"ip": "8.8.8.8", "country": "US"}
+    assert result == {"ip": "8.8.8.8", "version": 4, "scope": "public", "routable": True}
 
 
 def test_sends_bearer_header(server):

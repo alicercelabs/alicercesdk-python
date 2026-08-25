@@ -22,9 +22,13 @@ def client_for(server):
 
 def test_ip_lookup(server):
     handler, base = server
-    handler.routes["GET /api/v1/ip/8.8.8.8"] = (200, envelope({"ip": "8.8.8.8", "country": "US"}), "application/json")
+    handler.routes["GET /api/v1/ip/8.8.8.8"] = (
+        200,
+        envelope({"ip": "8.8.8.8", "version": 4, "scope": "public", "routable": True}),
+        "application/json",
+    )
     result = client_for(server).ip.lookup("8.8.8.8")
-    assert result["country"] == "US"
+    assert result["scope"] == "public"
 
 
 def test_ip_self(server):
@@ -32,6 +36,26 @@ def test_ip_self(server):
     handler.routes["GET /api/v1/ip/self"] = (200, envelope({"ip": "203.0.113.9"}), "application/json")
     result = client_for(server).ip.self()
     assert result["ip"] == "203.0.113.9"
+
+
+def test_ip_batch(server):
+    handler, base = server
+    handler.routes["POST /api/v1/ip/batch"] = (
+        200,
+        envelope(
+            {
+                "results": [
+                    {"ip": "8.8.8.8", "success": True, "data": {"ip": "8.8.8.8", "scope": "public"}},
+                    {"ip": "not-an-ip", "success": False, "error": {"code": "INVALID_IP", "message": "invalid IP address format"}},
+                ]
+            }
+        ),
+        "application/json",
+    )
+    result = client_for(server).ip.batch(["8.8.8.8", "not-an-ip"])
+    assert len(result) == 2
+    assert result[0]["success"] is True
+    assert result[1]["success"] is False
 
 
 # ---- cep ----

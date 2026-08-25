@@ -9,17 +9,85 @@ from __future__ import annotations
 from typing import Any
 
 
+def _ip_query_params(
+    *, fields: list[str] | None, include_source_details: bool, lang: str | None
+) -> dict[str, Any]:
+    return {
+        "fields": ",".join(fields) if fields else None,
+        "include": "source_details" if include_source_details else None,
+        "lang": lang,
+    }
+
+
 class IP:
+    """IP Intelligence — capability-based enrichment: geo, ASN, cloud and
+    privacy signals are each resolved from their own best available
+    source, independently. A field with no evidence comes back ``None``,
+    never a fabricated value."""
+
     def __init__(self, client) -> None:
         self._client = client
 
-    def lookup(self, ip: str) -> dict[str, Any]:
-        """Geolocates a specific public IPv4/IPv6 address."""
-        return self._client.request("GET", f"/api/v1/ip/{ip}")
+    def lookup(
+        self,
+        ip: str,
+        *,
+        fields: list[str] | None = None,
+        include_source_details: bool = False,
+        lang: str | None = None,
+    ) -> dict[str, Any]:
+        """Resolves a specific public IPv4/IPv6 address. A private/reserved
+        address isn't an error — it comes back as a partial profile
+        (``scope``/``routable`` set, the rest ``None``).
 
-    def self(self) -> dict[str, Any]:
-        """Geolocates the caller — the IP the request itself came from."""
-        return self._client.request("GET", "/api/v1/ip/self")
+        ``fields`` restricts the response to these dot-notation paths (e.g.
+        ``["location.country", "network.asn"]``) — ``ip`` is always kept.
+        ``include_source_details`` adds ``meta.sources`` (which provider/
+        dataset answered each category). ``lang`` (e.g. ``"pt-BR"``) only
+        affects geographic names (continent/country/region/city).
+        """
+        return self._client.request(
+            "GET",
+            f"/api/v1/ip/{ip}",
+            params=_ip_query_params(fields=fields, include_source_details=include_source_details, lang=lang),
+        )
+
+    def self(
+        self,
+        *,
+        fields: list[str] | None = None,
+        include_source_details: bool = False,
+        lang: str | None = None,
+    ) -> dict[str, Any]:
+        """Resolves the caller — the IP the request itself came from. Same
+        options as ``lookup()``."""
+        return self._client.request(
+            "GET",
+            "/api/v1/ip/self",
+            params=_ip_query_params(fields=fields, include_source_details=include_source_details, lang=lang),
+        )
+
+    def batch(
+        self,
+        ips: list[str],
+        *,
+        fields: list[str] | None = None,
+        include_source_details: bool = False,
+        lang: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Resolves up to 100 IPs in one call. Each address is resolved
+        independently — one malformed entry never fails the whole batch,
+        it just gets ``"success": False`` in its own slot. Returns the
+        ``results`` list: ``{"ip": ..., "success": True, "data": {...}}``
+        or ``{"ip": ..., "success": False, "error": {"code": ..., "message": ...}}``,
+        same order as the input."""
+        data = self._client.request(
+            "POST",
+            "/api/v1/ip/batch",
+            json={"ips": ips},
+            params=_ip_query_params(fields=fields, include_source_details=include_source_details, lang=lang),
+        )
+        return data["results"]
 
 
 class CEP:
