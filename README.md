@@ -3,7 +3,7 @@
 [![CI](https://github.com/alicercelabs/alicercesdk-python/actions/workflows/ci.yml/badge.svg)](https://github.com/alicercelabs/alicercesdk-python/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/alicercelabs/alicercesdk-python/main/.github/badges/coverage.json)](https://github.com/alicercelabs/alicercesdk-python/actions/workflows/ci.yml)
 
-SDK oficial em Python para a [AlicerceLabs](https://alicercelabs.com.br): IP, CEP, DNS, email, filas, banco de dados edge, execução de WASM e o resto das 16 APIs, todas atrás da mesma autenticação e do mesmo formato de resposta.
+SDK oficial em Python para a [AlicerceLabs](https://alicercelabs.com.br): IP, CEP, DNS, email, filas, banco de dados edge, execução de WASM e o resto das 16 APIs, todas atrás do mesmo formato de resposta. As de consulta pura (IP, CEP, DNS, email, SSL, confiabilidade, mapas, QR code, imagem, fatura) respondem sem nenhuma credencial: `AlicerceLabs()` sem `api_key` já funciona, numa cota menor. Pra cota maior nessas, ou pra usar as que guardam dado seu (chave-valor, fila, banco edge, funções, cron, uptime, que sempre exigem um token), é só registrar, ver "Sem chave ainda?" abaixo.
 
 ```bash
 pip install git+https://github.com/alicercelabs/alicercesdk-python
@@ -20,7 +20,7 @@ endereco = client.cep.get("01310100")
 print(endereco["logradouro"])  # "Avenida Paulista"
 ```
 
-Sem chave ainda? Registre e já comece a usar o client, o token vem preenchido sozinho:
+Sem chave ainda? Nas APIs de consulta pura, `AlicerceLabs()` sem `api_key` já funciona sem mais nada, numa cota menor por IP (100/dia em vez de 1.000/dia). Se quiser a cota maior, ou uma das APIs que guardam dado seu (KV, Queue, EdgeDB, Functions, Cron, UpTime, essas sempre exigem token), registre e já comece a usar o client, o token vem preenchido sozinho:
 
 ```python
 client = AlicerceLabs()
