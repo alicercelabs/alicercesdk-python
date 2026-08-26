@@ -7,4 +7,4 @@ venv/
 dist/
 build/
 .coverage
-coverage.json
+/coverage.json
