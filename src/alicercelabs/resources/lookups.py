@@ -175,6 +175,99 @@ class IBGE:
         return self._client.request("GET", f"/api/v1/ibge/cnae/{codigo}")
 
 
+class Bancos:
+    def __init__(self, client) -> None:
+        self._client = client
+
+    def get(self, codigo: str) -> dict[str, Any]:
+        """Looks up a bank by its numeric code (no leading zeros, e.g.
+        "1" for Banco do Brasil). No fallback — the source is already
+        the Central Bank's own."""
+        return self._client.request("GET", f"/api/v1/bancos/{codigo}")
+
+    def list(self) -> list[dict[str, Any]]:
+        """Every STR participant."""
+        return self._client.request("GET", "/api/v1/bancos")
+
+
+class NCM:
+    def __init__(self, client) -> None:
+        self._client = client
+
+    def get(self, codigo: str) -> dict[str, Any]:
+        """Looks up an NCM code, with or without punctuation. No
+        fallback — the source is already Siscomex's own."""
+        return self._client.request("GET", f"/api/v1/ncm/{codigo}")
+
+
+class OMS:
+    def __init__(self, client) -> None:
+        self._client = client
+
+    def cid10(self, codigo: str) -> dict[str, Any]:
+        """Looks up an ICD-10 code — a 3-character category ("A00") or
+        a subcategory with or without a dot ("A000" or "A00.0"). No
+        fallback — the source is already DATASUS's own."""
+        return self._client.request("GET", f"/api/v1/oms/cid10/{codigo}")
+
+
+class Cambio:
+    def __init__(self, client) -> None:
+        self._client = client
+
+    def get(self, moeda: str, data: str) -> dict[str, Any]:
+        """Looks up a currency's PTAX rate on a date (YYYY-MM-DD).
+        ``meta.fonte`` in the response says which source answered
+        ("bcb" or "brasilapi")."""
+        return self._client.request("GET", f"/api/v1/cambio/{moeda}/{data}")
+
+    def moedas(self) -> list[dict[str, Any]]:
+        """Every currency available for get()."""
+        return self._client.request("GET", "/api/v1/cambio/moedas")
+
+
+class Taxas:
+    def __init__(self, client) -> None:
+        self._client = client
+
+    def get(self, nome: str) -> dict[str, Any]:
+        """An indicator's latest value ("selic", "cdi", "ipca" or "igpm")."""
+        return self._client.request("GET", f"/api/v1/taxas/{nome}")
+
+    def list(self) -> list[dict[str, Any]]:
+        """The latest value of every known indicator."""
+        return self._client.request("GET", "/api/v1/taxas")
+
+    def serie(self, nome: str, data_inicial: str, data_final: str) -> list[dict[str, Any]]:
+        """An indicator's historical series between data_inicial and
+        data_final (both YYYY-MM-DD, inclusive)."""
+        return self._client.request(
+            "GET", f"/api/v1/taxas/{nome}/serie", params={"inicio": data_inicial, "fim": data_final}
+        )
+
+
+class RegistroBR:
+    def __init__(self, client) -> None:
+        self._client = client
+
+    def get(self, dominio: str) -> dict[str, Any]:
+        """Evaluates whether a .br domain is available or already
+        registered. ``meta.fonte`` says which source answered
+        ("registro.br" or "brasilapi")."""
+        return self._client.request("GET", f"/api/v1/registrobr/{dominio}")
+
+
+class PIX:
+    def __init__(self, client) -> None:
+        self._client = client
+
+    def participantes(self) -> list[dict[str, Any]]:
+        """Every institution participating in PIX. No official
+        structured source exists yet (the Central Bank only publishes
+        this as a PDF) — this proxies BrasilAPI directly."""
+        return self._client.request("GET", "/api/v1/pix/participantes")
+
+
 class CEP:
     def __init__(self, client) -> None:
         self._client = client

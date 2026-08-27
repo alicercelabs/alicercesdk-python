@@ -154,6 +154,115 @@ def test_ibge_municipios(server):
     assert result[0]["nome"] == "São Paulo"
 
 
+# ---- bancos ----
+
+
+def test_bancos_get(server):
+    handler, base = server
+    handler.routes["GET /api/v1/bancos/1"] = (
+        200,
+        envelope({"ispb": "00000000", "codigo": "1", "nome": "BCO DO BRASIL S.A.", "participa_compe": True}),
+        "application/json",
+    )
+    result = client_for(server).bancos.get("1")
+    assert result["nome"] == "BCO DO BRASIL S.A."
+
+
+# ---- ncm ----
+
+
+def test_ncm_get(server):
+    handler, base = server
+    handler.routes["GET /api/v1/ncm/33051000"] = (
+        200,
+        envelope({"codigo": "3305.10.00", "descricao": "- Xampus"}),
+        "application/json",
+    )
+    result = client_for(server).ncm.get("33051000")
+    assert result["descricao"] == "- Xampus"
+
+
+# ---- oms ----
+
+
+def test_oms_cid10(server):
+    handler, base = server
+    handler.routes["GET /api/v1/oms/cid10/A00.0"] = (
+        200,
+        envelope({"codigo": "A00.0", "nome": "Cólera devida a Vibrio cholerae 01, biótipo cholerae"}),
+        "application/json",
+    )
+    result = client_for(server).oms.cid10("A00.0")
+    assert result["codigo"] == "A00.0"
+
+
+# ---- cambio ----
+
+
+def test_cambio_get(server):
+    handler, base = server
+    handler.routes["GET /api/v1/cambio/USD/2026-08-25"] = (
+        200,
+        envelope({"moeda": "USD", "data": "2026-08-25", "cotacoes": [], "meta": {"fonte": "bcb"}}),
+        "application/json",
+    )
+    result = client_for(server).cambio.get("USD", "2026-08-25")
+    assert result["meta"]["fonte"] == "bcb"
+
+
+# ---- taxas ----
+
+
+def test_taxas_get(server):
+    handler, base = server
+    handler.routes["GET /api/v1/taxas/selic"] = (
+        200,
+        envelope({"nome": "selic", "valor": 14.25, "data": "2026-08-26"}),
+        "application/json",
+    )
+    result = client_for(server).taxas.get("selic")
+    assert result["valor"] == 14.25
+
+
+def test_taxas_serie(server):
+    handler, base = server
+    handler.routes["GET /api/v1/taxas/igpm/serie"] = (
+        200,
+        envelope([{"data": "2026-05-01", "valor": 0.84}]),
+        "application/json",
+    )
+    result = client_for(server).taxas.serie("igpm", "2026-05-01", "2026-06-01")
+    assert result[0]["valor"] == 0.84
+
+
+# ---- registrobr ----
+
+
+def test_registrobr_get(server):
+    handler, base = server
+    handler.routes["GET /api/v1/registrobr/brasilapi.com.br"] = (
+        200,
+        envelope({"dominio": "brasilapi.com.br", "disponivel": False, "meta": {"fonte": "registro.br"}}),
+        "application/json",
+    )
+    result = client_for(server).registrobr.get("brasilapi.com.br")
+    assert result["disponivel"] is False
+
+
+# ---- pix ----
+
+
+def test_pix_participantes(server):
+    handler, base = server
+    handler.routes["GET /api/v1/pix/participantes"] = (
+        200,
+        envelope([{"ispb": "00360305", "nome": "CAIXA ECONOMICA FEDERAL"}]),
+        "application/json",
+    )
+    result = client_for(server).pix.participantes()
+    assert result[0]["nome"] == "CAIXA ECONOMICA FEDERAL"
+
+
 # ---- cep ----
 
 

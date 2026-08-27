@@ -8,13 +8,15 @@
 
 Every product API is available as an attribute on the client — ``client.ip``,
 ``client.cep``, ``client.cnpj``, ``client.cpf``, ``client.feriados``,
-``client.diasuteis``, ``client.isbn``, ``client.ibge``, ``client.dns``,
-``client.email``, ``client.cron``, ``client.qrcode``, ``client.ssl``,
-``client.kv``, ``client.uptime``, ``client.imagem``, ``client.maps``,
-``client.queue``, ``client.templating``, ``client.edgedb``,
-``client.functions``, ``client.trust`` — plus account management under
-``client.auth`` (register/login/profile) and ``client.account`` (API keys,
-usage analytics).
+``client.diasuteis``, ``client.isbn``, ``client.ibge``, ``client.bancos``,
+``client.ncm``, ``client.oms``, ``client.cambio``, ``client.taxas``,
+``client.registrobr``, ``client.pix``, ``client.dns``, ``client.email``,
+``client.cron``, ``client.qrcode``, ``client.ssl``, ``client.kv``,
+``client.uptime``, ``client.imagem``, ``client.maps``, ``client.queue``,
+``client.templating``, ``client.edgedb``, ``client.functions``,
+``client.trust`` — plus account management under ``client.auth``
+(register/login/profile) and ``client.account`` (API keys, usage
+analytics).
 
 No token yet? ``client.auth.register(...)`` or ``client.auth.login(...)``
 both store the resulting token on the client automatically.
@@ -43,11 +45,18 @@ from .resources.lookups import (
     IBGE,
     IP,
     ISBN,
+    NCM,
+    OMS,
+    PIX,
     SSL,
+    Bancos,
+    Cambio,
     DiasUteis,
     Email,
     Feriados,
     Maps,
+    RegistroBR,
+    Taxas,
     Trust,
 )
 from .resources.media import Imagem, QRCode, Templating
@@ -95,6 +104,13 @@ class AlicerceLabs(BaseClient):
         self.diasuteis = DiasUteis(self)
         self.isbn = ISBN(self)
         self.ibge = IBGE(self)
+        self.bancos = Bancos(self)
+        self.ncm = NCM(self)
+        self.oms = OMS(self)
+        self.cambio = Cambio(self)
+        self.taxas = Taxas(self)
+        self.registrobr = RegistroBR(self)
+        self.pix = PIX(self)
         self.dns = DNS(self)
         self.email = Email(self)
         self.ssl = SSL(self)
