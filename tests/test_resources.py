@@ -58,6 +58,20 @@ def test_ip_batch(server):
     assert result[1]["success"] is False
 
 
+# ---- cnpj ----
+
+
+def test_cnpj_get(server):
+    handler, base = server
+    handler.routes["GET /api/v1/cnpj/33683111000280"] = (
+        200,
+        envelope({"cnpj": "33683111000280", "razao_social": "SERVICO FEDERAL DE PROCESSAMENTO DE DADOS (SERPRO)"}),
+        "application/json",
+    )
+    result = client_for(server).cnpj.get("33683111000280")
+    assert result["razao_social"] == "SERVICO FEDERAL DE PROCESSAMENTO DE DADOS (SERPRO)"
+
+
 # ---- cep ----
 
 

@@ -90,6 +90,17 @@ class IP:
         return data["results"]
 
 
+class CNPJ:
+    def __init__(self, client) -> None:
+        self._client = client
+
+    def get(self, cnpj: str) -> dict[str, Any]:
+        """Looks up a company by CNPJ, with or without punctuation
+        ("33683111000280" or "33.683.111/0002-80"). ``meta.fonte`` in the
+        response says which source answered ("local" or "brasilapi")."""
+        return self._client.request("GET", f"/api/v1/cnpj/{cnpj}")
+
+
 class CEP:
     def __init__(self, client) -> None:
         self._client = client

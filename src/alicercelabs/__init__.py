@@ -7,7 +7,7 @@
     print(address["logradouro"])  # "Avenida Paulista"
 
 Every product API is available as an attribute on the client — ``client.ip``,
-``client.cep``, ``client.dns``, ``client.email``, ``client.cron``,
+``client.cep``, ``client.cnpj``, ``client.dns``, ``client.email``, ``client.cron``,
 ``client.qrcode``, ``client.ssl``, ``client.kv``, ``client.uptime``,
 ``client.imagem``, ``client.maps``, ``client.queue``, ``client.templating``,
 ``client.edgedb``, ``client.functions``, ``client.trust`` — plus account
@@ -33,7 +33,7 @@ from ._exceptions import (
 from .resources.account import Account, Auth
 from .resources.compute import Functions
 from .resources.jobs import Cron, UpTime
-from .resources.lookups import CEP, DNS, IP, SSL, Email, Maps, Trust
+from .resources.lookups import CEP, CNPJ, DNS, IP, SSL, Email, Maps, Trust
 from .resources.media import Imagem, QRCode, Templating
 from .resources.storage import KV, EdgeDB, Queue
 
@@ -73,6 +73,7 @@ class AlicerceLabs(BaseClient):
 
         self.ip = IP(self)
         self.cep = CEP(self)
+        self.cnpj = CNPJ(self)
         self.dns = DNS(self)
         self.email = Email(self)
         self.ssl = SSL(self)
