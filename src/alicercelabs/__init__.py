@@ -7,12 +7,14 @@
     print(address["logradouro"])  # "Avenida Paulista"
 
 Every product API is available as an attribute on the client — ``client.ip``,
-``client.cep``, ``client.cnpj``, ``client.dns``, ``client.email``, ``client.cron``,
-``client.qrcode``, ``client.ssl``, ``client.kv``, ``client.uptime``,
-``client.imagem``, ``client.maps``, ``client.queue``, ``client.templating``,
-``client.edgedb``, ``client.functions``, ``client.trust`` — plus account
-management under ``client.auth`` (register/login/profile) and
-``client.account`` (API keys, usage analytics).
+``client.cep``, ``client.cnpj``, ``client.cpf``, ``client.feriados``,
+``client.diasuteis``, ``client.isbn``, ``client.ibge``, ``client.dns``,
+``client.email``, ``client.cron``, ``client.qrcode``, ``client.ssl``,
+``client.kv``, ``client.uptime``, ``client.imagem``, ``client.maps``,
+``client.queue``, ``client.templating``, ``client.edgedb``,
+``client.functions``, ``client.trust`` — plus account management under
+``client.auth`` (register/login/profile) and ``client.account`` (API keys,
+usage analytics).
 
 No token yet? ``client.auth.register(...)`` or ``client.auth.login(...)``
 both store the resulting token on the client automatically.
@@ -33,7 +35,21 @@ from ._exceptions import (
 from .resources.account import Account, Auth
 from .resources.compute import Functions
 from .resources.jobs import Cron, UpTime
-from .resources.lookups import CEP, CNPJ, DNS, IP, SSL, Email, Maps, Trust
+from .resources.lookups import (
+    CEP,
+    CNPJ,
+    CPF,
+    DNS,
+    IBGE,
+    IP,
+    ISBN,
+    SSL,
+    DiasUteis,
+    Email,
+    Feriados,
+    Maps,
+    Trust,
+)
 from .resources.media import Imagem, QRCode, Templating
 from .resources.storage import KV, EdgeDB, Queue
 
@@ -74,6 +90,11 @@ class AlicerceLabs(BaseClient):
         self.ip = IP(self)
         self.cep = CEP(self)
         self.cnpj = CNPJ(self)
+        self.cpf = CPF(self)
+        self.feriados = Feriados(self)
+        self.diasuteis = DiasUteis(self)
+        self.isbn = ISBN(self)
+        self.ibge = IBGE(self)
         self.dns = DNS(self)
         self.email = Email(self)
         self.ssl = SSL(self)

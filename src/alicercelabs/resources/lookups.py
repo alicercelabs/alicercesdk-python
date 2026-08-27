@@ -101,6 +101,80 @@ class CNPJ:
         return self._client.request("GET", f"/api/v1/cnpj/{cnpj}")
 
 
+class CPF:
+    def __init__(self, client) -> None:
+        self._client = client
+
+    def get(self, cpf: str) -> dict[str, Any]:
+        """Validates a CPF (with or without punctuation) and resolves
+        its issuing fiscal region. Pure calculation, no external source."""
+        return self._client.request("GET", f"/api/v1/cpf/{cpf}")
+
+
+class Feriados:
+    def __init__(self, client) -> None:
+        self._client = client
+
+    def list(self, ano: int) -> list[dict[str, Any]]:
+        """Brazil's national holidays (fixed and moveable) for a given
+        year, 1900 through 2199."""
+        return self._client.request("GET", f"/api/v1/feriados/{ano}")
+
+
+class DiasUteis:
+    def __init__(self, client) -> None:
+        self._client = client
+
+    def count(self, data_inicial: str, data_final: str, *, feriados: bool = True) -> dict[str, Any]:
+        """Every business day between data_inicial and data_final (both
+        YYYY-MM-DD, inclusive), skipping weekends and, unless feriados is
+        False, national holidays. Range capped at 10 years by the API."""
+        params = {"data_inicial": data_inicial, "data_final": data_final}
+        if not feriados:
+            params["feriados"] = "false"
+        return self._client.request("GET", "/api/v1/diasuteis", params=params)
+
+
+class ISBN:
+    def __init__(self, client) -> None:
+        self._client = client
+
+    def get(self, isbn: str) -> dict[str, Any]:
+        """Looks up a book's metadata by ISBN-10 or ISBN-13, with or
+        without hyphens. ``meta.fonte`` in the response says which
+        source answered ("open-library" or "brasilapi")."""
+        return self._client.request("GET", f"/api/v1/isbn/{isbn}")
+
+
+class IBGE:
+    def __init__(self, client) -> None:
+        self._client = client
+
+    def regioes(self) -> list[dict[str, Any]]:
+        """Brazil's 5 macro-regions."""
+        return self._client.request("GET", "/api/v1/ibge/regioes")
+
+    def estados(self) -> list[dict[str, Any]]:
+        """Every Brazilian state."""
+        return self._client.request("GET", "/api/v1/ibge/uf")
+
+    def estado(self, codigo: str) -> dict[str, Any]:
+        """Looks up one state by sigla ("SP") or IBGE code ("35")."""
+        return self._client.request("GET", f"/api/v1/ibge/uf/{codigo}")
+
+    def municipios(self, uf: str) -> list[dict[str, Any]]:
+        """Every municipality of a state (sigla, e.g. "SP")."""
+        return self._client.request("GET", f"/api/v1/ibge/municipios/{uf}")
+
+    def cnae_classes(self) -> list[dict[str, Any]]:
+        """Every CNAE (business activity) class."""
+        return self._client.request("GET", "/api/v1/ibge/cnae")
+
+    def cnae(self, codigo: str) -> dict[str, Any]:
+        """Looks up one CNAE class by code (e.g. "01113")."""
+        return self._client.request("GET", f"/api/v1/ibge/cnae/{codigo}")
+
+
 class CEP:
     def __init__(self, client) -> None:
         self._client = client

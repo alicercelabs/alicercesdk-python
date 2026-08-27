@@ -72,6 +72,88 @@ def test_cnpj_get(server):
     assert result["razao_social"] == "SERVICO FEDERAL DE PROCESSAMENTO DE DADOS (SERPRO)"
 
 
+# ---- cpf ----
+
+
+def test_cpf_get(server):
+    handler, base = server
+    handler.routes["GET /api/v1/cpf/10723555079"] = (
+        200,
+        envelope({"cpf": "10723555079", "valido": True, "regiao_fiscal": 0, "estados": ["RS"]}),
+        "application/json",
+    )
+    result = client_for(server).cpf.get("10723555079")
+    assert result["valido"] is True
+    assert result["estados"] == ["RS"]
+
+
+# ---- feriados ----
+
+
+def test_feriados_list(server):
+    handler, base = server
+    handler.routes["GET /api/v1/feriados/2026"] = (
+        200,
+        envelope([{"data": "2026-01-01", "nome": "Confraternização Universal", "tipo": "fixo"}]),
+        "application/json",
+    )
+    result = client_for(server).feriados.list(2026)
+    assert result[0]["data"] == "2026-01-01"
+
+
+# ---- dias uteis ----
+
+
+def test_diasuteis_count(server):
+    handler, base = server
+    handler.routes["GET /api/v1/diasuteis"] = (
+        200,
+        envelope({"dias_uteis": ["2026-01-02", "2026-01-05"], "total": 2}),
+        "application/json",
+    )
+    result = client_for(server).diasuteis.count("2026-01-01", "2026-01-05")
+    assert result["total"] == 2
+
+
+# ---- isbn ----
+
+
+def test_isbn_get(server):
+    handler, base = server
+    handler.routes["GET /api/v1/isbn/9788545702870"] = (
+        200,
+        envelope({"isbn": "9788545702870", "titulo": "Akira vol. 1", "meta": {"fonte": "open-library"}}),
+        "application/json",
+    )
+    result = client_for(server).isbn.get("9788545702870")
+    assert result["titulo"] == "Akira vol. 1"
+
+
+# ---- ibge ----
+
+
+def test_ibge_estado(server):
+    handler, base = server
+    handler.routes["GET /api/v1/ibge/uf/SP"] = (
+        200,
+        envelope({"id": 35, "sigla": "SP", "nome": "São Paulo", "regiao": {"id": 3, "sigla": "SE", "nome": "Sudeste"}}),
+        "application/json",
+    )
+    result = client_for(server).ibge.estado("SP")
+    assert result["nome"] == "São Paulo"
+
+
+def test_ibge_municipios(server):
+    handler, base = server
+    handler.routes["GET /api/v1/ibge/municipios/SP"] = (
+        200,
+        envelope([{"codigo_ibge": 3550308, "nome": "São Paulo", "uf": "SP"}]),
+        "application/json",
+    )
+    result = client_for(server).ibge.municipios("SP")
+    assert result[0]["nome"] == "São Paulo"
+
+
 # ---- cep ----
 
 
