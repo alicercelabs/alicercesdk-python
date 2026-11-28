@@ -2,6 +2,12 @@
 
 Versões seguem [semver](https://semver.org/lang/pt-BR/). Enquanto for 0.x, versão menor pode quebrar compatibilidade, e quando quebrar fica escrito aqui.
 
+## Não lançado
+
+- `cnpj.get()` aceita CNPJ alfanumérico (IN RFB 2.229/2024). Só a pontuação sai antes da chamada, as letras vão pra API validar.
+- `diasuteis.count(..., facultativos=False)` conta Carnaval e Corpus Christi como dia útil.
+- Docstrings de `feriados.list()` e `registrobr.get()` atualizadas: feriado só aparece a partir do ano da lei, campo `categoria`, e Registro BR só aceita `.br`, com `motivos` quando o domínio não pode ser registrado.
+
 ## 0.2.0
 
 Quebra compatibilidade:

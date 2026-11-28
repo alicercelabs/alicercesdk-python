@@ -117,6 +117,13 @@ def test_feriados_list(server):
     assert result[0]["data"] == "2026-01-01"
 
 
+def test_cnpj_get_alphanumeric_keeps_letters(server):
+    handler, base = server
+    handler.routes["GET /api/v1/cnpj/12ABC34501DE35"] = (200, envelope({"cnpj": "12ABC34501DE35"}), "application/json")
+    client_for(server).cnpj.get("12.ABC.345/01DE-35")
+    assert handler.last_request["path"] == "/api/v1/cnpj/12ABC34501DE35"
+
+
 # ---- dias uteis ----
 
 
@@ -129,6 +136,19 @@ def test_diasuteis_count(server):
     )
     result = client_for(server).diasuteis.count("2026-01-01", "2026-01-05")
     assert result["total"] == 2
+
+
+def test_diasuteis_count_facultativos(server):
+    handler, base = server
+    handler.routes["GET /api/v1/diasuteis"] = (
+        200,
+        envelope({"dias_uteis": [], "total": 0}),
+        "application/json",
+    )
+    client_for(server).diasuteis.count("2026-02-16", "2026-02-20")
+    assert "facultativos" not in handler.last_request["path"]
+    client_for(server).diasuteis.count("2026-02-16", "2026-02-20", facultativos=False)
+    assert "facultativos=false" in handler.last_request["path"]
 
 
 # ---- isbn ----

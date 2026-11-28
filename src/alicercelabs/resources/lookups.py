@@ -107,8 +107,10 @@ class CNPJ:
         """Looks up a company by CNPJ, with or without punctuation
         ("33683111000280" or "33.683.111/0002-80"). ``meta.fonte`` in the
         response says which source answered ("local" or "brasilapi").
-        Punctuation is stripped before the call, since the ``/`` in a
-        formatted CNPJ can't travel inside a URL path segment."""
+        Alphanumeric CNPJs (IN RFB 2.229/2024, e.g. "12.ABC.345/01DE-35")
+        work the same way, in either case. Punctuation is stripped before
+        the call, since the ``/`` in a formatted CNPJ can't travel inside
+        a URL path segment; letters are left for the API to validate."""
         digits = "".join(c for c in cnpj if c not in "./- ")
         return self._client.request("GET", f"/api/v1/cnpj/{_seg(digits)}")
 
@@ -129,7 +131,11 @@ class Feriados:
 
     def list(self, ano: int) -> list[dict[str, Any]]:
         """Brazil's national holidays (fixed and moveable) for a given
-        year, 1900 through 2199."""
+        year, 1900 through 2199. Each holiday only shows up from the year
+        its law took effect (Consciência Negra from 2024, Nossa Senhora
+        Aparecida from 1980). ``categoria`` is "feriado",
+        "ponto_facultativo" (Carnaval, Corpus Christi) or
+        "data_comemorativa" (Easter)."""
         return self._client.request("GET", f"/api/v1/feriados/{_seg(ano)}")
 
 
@@ -137,13 +143,19 @@ class DiasUteis:
     def __init__(self, client) -> None:
         self._client = client
 
-    def count(self, data_inicial: str, data_final: str, *, feriados: bool = True) -> dict[str, Any]:
+    def count(
+        self, data_inicial: str, data_final: str, *, feriados: bool = True, facultativos: bool = True
+    ) -> dict[str, Any]:
         """Every business day between data_inicial and data_final (both
         YYYY-MM-DD, inclusive), skipping weekends and, unless feriados is
-        False, national holidays. Range capped at 10 years by the API."""
+        False, national holidays. facultativos=False counts Carnaval and
+        Corpus Christi (federal ponto facultativo, not holidays by law) as
+        business days. Range capped at 10 years by the API."""
         params = {"data_inicial": data_inicial, "data_final": data_final}
         if not feriados:
             params["feriados"] = "false"
+        if not facultativos:
+            params["facultativos"] = "false"
         return self._client.request("GET", "/api/v1/diasuteis", params=params)
 
 
@@ -274,8 +286,10 @@ class RegistroBR:
 
     def get(self, dominio: str) -> dict[str, Any]:
         """Evaluates whether a .br domain is available or already
-        registered. ``meta.fonte`` says which source answered
-        ("registro.br" or "brasilapi")."""
+        registered. Only .br domains are accepted: anything else is a 400
+        (``ValidationError``). ``motivos`` explains why a domain that isn't
+        registered still can't be registered. ``meta.fonte`` says which
+        source answered ("registro.br" or "brasilapi")."""
         return self._client.request("GET", f"/api/v1/registrobr/{_seg(dominio)}")
 
 
