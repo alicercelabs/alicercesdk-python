@@ -11,12 +11,16 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
 
       - run: pip install -e ".[dev]"
 
@@ -24,7 +28,7 @@ jobs:
         run: pytest --cov=alicercelabs --cov-report=term-missing --cov-report=json
 
       - name: Update coverage badge
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: matrix.python-version == '3.12' && github.ref == 'refs/heads/main' && github.event_name == 'push'
         run: |
           PCT=$(python -c "import json; print(round(json.load(open('coverage.json'))['totals']['percent_covered']))")
           if [ "$PCT" -ge 90 ]; then COLOR=brightgreen; elif [ "$PCT" -ge 75 ]; then COLOR=yellow; else COLOR=red; fi

@@ -8,8 +8,11 @@ the right field.
 
 from __future__ import annotations
 
-from alicercelabs import AlicerceLabs
+import json
+
 from conftest import envelope
+
+from alicercelabs import AlicerceLabs
 
 
 def client_for(server):
@@ -36,6 +39,12 @@ def test_ip_self(server):
     handler.routes["GET /api/v1/ip/self"] = (200, envelope({"ip": "203.0.113.9"}), "application/json")
     result = client_for(server).ip.self()
     assert result["ip"] == "203.0.113.9"
+
+
+def test_ip_self_ip(server):
+    handler, base = server
+    handler.routes["GET /api/v1/ip/self/ip"] = (200, b"203.0.113.9\n", "text/plain; charset=utf-8")
+    assert client_for(server).ip.self_ip() == "203.0.113.9"
 
 
 def test_ip_batch(server):
@@ -70,6 +79,13 @@ def test_cnpj_get(server):
     )
     result = client_for(server).cnpj.get("33683111000280")
     assert result["razao_social"] == "SERVICO FEDERAL DE PROCESSAMENTO DE DADOS (SERPRO)"
+
+
+def test_cnpj_get_strips_punctuation(server):
+    handler, base = server
+    handler.routes["GET /api/v1/cnpj/33683111000280"] = (200, envelope({"cnpj": "33683111000280"}), "application/json")
+    client_for(server).cnpj.get("33.683.111/0002-80")
+    assert handler.last_request["path"] == "/api/v1/cnpj/33683111000280"
 
 
 # ---- cpf ----
@@ -182,6 +198,17 @@ def test_ncm_get(server):
     assert result["descricao"] == "- Xampus"
 
 
+def test_ncm_list(server):
+    handler, base = server
+    handler.routes["GET /api/v1/ncm"] = (
+        200,
+        envelope([{"codigo": "3305.10.00", "descricao": "- Xampus"}]),
+        "application/json",
+    )
+    result = client_for(server).ncm.list()
+    assert result[0]["codigo"] == "3305.10.00"
+
+
 # ---- oms ----
 
 
@@ -194,6 +221,12 @@ def test_oms_cid10(server):
     )
     result = client_for(server).oms.cid10("A00.0")
     assert result["codigo"] == "A00.0"
+
+
+def test_oms_list(server):
+    handler, base = server
+    handler.routes["GET /api/v1/oms/cid10"] = (200, envelope(None), "application/json")
+    assert client_for(server).oms.list() == []
 
 
 # ---- cambio ----
@@ -425,6 +458,13 @@ def test_kv_put_then_get(server):
     assert client.kv.get("tema") == "escuro"
 
 
+def test_kv_key_is_path_escaped(server):
+    handler, base = server
+    handler.routes["DELETE /api/v1/kv/cache%231%3Fx%2Fy%20%25%C3%A7"] = (200, envelope({}), "application/json")
+    client_for(server).kv.delete("cache#1?x/y %ç")
+    assert handler.last_request["path"] == "/api/v1/kv/cache%231%3Fx%2Fy%20%25%C3%A7"
+
+
 def test_kv_delete(server):
     handler, base = server
     handler.routes["DELETE /api/v1/kv/tema"] = (200, envelope({}), "application/json")
@@ -490,6 +530,32 @@ def test_edgedb_query(server):
     result = client_for(server).edgedb.query("meubanco", "SELECT * FROM t")
     assert len(result["columns"]) == 2
     assert len(result["rows"]) == 1
+    assert result["truncated"] is False
+
+
+def test_edgedb_query_truncated(server):
+    handler, base = server
+    handler.routes["POST /api/v1/edgedb/meubanco/query"] = (
+        200,
+        envelope({"columns": ["id"], "rows": [[1], [2]], "truncated": True}),
+        "application/json",
+    )
+    result = client_for(server).edgedb.query("meubanco", "SELECT id FROM t")
+    assert result["truncated"] is True
+
+
+def test_edgedb_query_empty_select_has_rows(server):
+    handler, base = server
+    handler.routes["POST /api/v1/edgedb/meubanco/query"] = (200, envelope({"columns": ["id"]}), "application/json")
+    result = client_for(server).edgedb.query("meubanco", "SELECT id FROM t WHERE 0")
+    assert result == {"columns": ["id"], "rows": [], "truncated": False}
+
+
+def test_edgedb_query_write_fills_zeros(server):
+    handler, base = server
+    handler.routes["POST /api/v1/edgedb/meubanco/query"] = (200, envelope({}), "application/json")
+    result = client_for(server).edgedb.query("meubanco", "CREATE TABLE t (id INTEGER)")
+    assert result == {"rows_affected": 0, "last_insert_id": 0}
 
 
 def test_edgedb_delete(server):
@@ -504,9 +570,41 @@ def test_edgedb_delete(server):
 
 def test_cron_create(server):
     handler, base = server
-    handler.routes["POST /api/v1/cron/jobs"] = (200, envelope({"id": "1", "name": "job"}), "application/json")
-    result = client_for(server).cron.create(name="job", schedule="@daily")
+    handler.routes["POST /api/v1/cron/jobs"] = (201, envelope({"id": "1", "name": "job"}), "application/json")
+    result = client_for(server).cron.create(
+        name="job", schedule="@daily", image_source="minha-funcao", command="--formato csv", env_vars={"A": "1"}
+    )
     assert result["id"] == "1"
+    body = json.loads(handler.last_request["body"])
+    assert body == {
+        "name": "job",
+        "schedule": "@daily",
+        "image_type": "function",
+        "image_source": "minha-funcao",
+        "command": "--formato csv",
+        "env_vars": {"A": "1"},
+    }
+
+
+def test_cron_create_keeps_explicit_fields_and_extra(server):
+    handler, base = server
+    handler.routes["POST /api/v1/cron/jobs"] = (201, envelope({"id": "1"}), "application/json")
+    client_for(server).cron.create(
+        "job",
+        "0 9 * * 1-5",
+        "relatorio",
+        memory_limit="128m",
+        timeout_sec=900,
+        missed_runs="run_once",
+        allow_concurrent=False,
+        cpu_limit="1",
+    )
+    body = json.loads(handler.last_request["body"])
+    assert body["memory_limit"] == "128m"
+    assert body["timeout_sec"] == 900
+    assert body["missed_runs"] == "run_once"
+    assert body["allow_concurrent"] is False
+    assert body["cpu_limit"] == "1"
 
 
 def test_cron_list(server):
@@ -514,6 +612,27 @@ def test_cron_list(server):
     handler.routes["GET /api/v1/cron/jobs"] = (200, envelope([{"id": "1", "name": "job"}]), "application/json")
     jobs = client_for(server).cron.list()
     assert jobs[0]["name"] == "job"
+    assert "?" not in handler.last_request["path"]
+
+
+def test_cron_list_pagination_params(server):
+    handler, base = server
+    handler.routes["GET /api/v1/cron/jobs"] = (200, envelope([]), "application/json")
+    client_for(server).cron.list(limit=200, offset=400)
+    assert "limit=200" in handler.last_request["path"]
+    assert "offset=400" in handler.last_request["path"]
+
+
+def test_cron_iter_all_walks_every_page(server):
+    handler, base = server
+    handler.routes["GET /api/v1/cron/jobs"] = [
+        (200, envelope([{"id": "1"}, {"id": "2"}]), "application/json"),
+        (200, envelope([{"id": "3"}]), "application/json"),
+    ]
+    ids = [j["id"] for j in client_for(server).cron.iter_all(page_size=2)]
+    assert ids == ["1", "2", "3"]
+    assert "offset=0" in handler.requests[0]["path"]
+    assert "offset=2" in handler.requests[1]["path"]
 
 
 def test_cron_get(server):
@@ -526,8 +645,11 @@ def test_cron_get(server):
 def test_cron_update(server):
     handler, base = server
     handler.routes["PUT /api/v1/cron/jobs/1"] = (200, envelope({"id": "1", "name": "job-renomeado"}), "application/json")
-    result = client_for(server).cron.update("1", name="job-renomeado")
+    result = client_for(server).cron.update("1", name="job-renomeado", schedule="@daily", image_source="minha-funcao")
     assert result["name"] == "job-renomeado"
+    body = json.loads(handler.last_request["body"])
+    assert body["image_type"] == "function"
+    assert body["image_source"] == "minha-funcao"
 
 
 def test_cron_delete(server):
@@ -590,6 +712,17 @@ def test_uptime_list(server):
     assert result[0]["id"] == "1"
 
 
+def test_uptime_iter_all(server):
+    handler, base = server
+    handler.routes["GET /api/v1/uptime/monitors"] = [
+        (200, envelope([{"id": "1"}]), "application/json"),
+        (200, envelope([]), "application/json"),
+    ]
+    ids = [m["id"] for m in client_for(server).uptime.iter_all(page_size=1)]
+    assert ids == ["1"]
+    assert "limit=1" in handler.requests[0]["path"]
+
+
 def test_uptime_get(server):
     handler, base = server
     handler.routes["GET /api/v1/uptime/monitors/1"] = (
@@ -618,8 +751,9 @@ def test_uptime_delete(server):
 def test_uptime_checks(server):
     handler, base = server
     handler.routes["GET /api/v1/uptime/monitors/1/checks"] = (200, envelope([{"status": 200}]), "application/json")
-    result = client_for(server).uptime.checks("1")
+    result = client_for(server).uptime.checks("1", limit=10)
     assert result[0]["status"] == 200
+    assert "limit=10" in handler.last_request["path"]
 
 
 def test_uptime_worker_status(server):

@@ -1,20 +1,29 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
 name = "alicercelabs"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Official Python SDK for AlicerceLabs (https://alicercelabs.com.br)"
 readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.9"
 authors = [{ name = "AlicerceLabs" }]
 keywords = ["alicercelabs", "api", "sdk", "brasil", "cep", "cnpj"]
 classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
   "Programming Language :: Python :: 3",
-  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "Operating System :: OS Independent",
+  "Typing :: Typed",
 ]
 dependencies = ["requests>=2.28"]
 
@@ -23,9 +32,16 @@ Homepage = "https://alicercelabs.com.br"
 Documentation = "https://alicercelabs.com.br"
 Repository = "https://github.com/alicercelabs/alicercesdk-python"
 Issues = "https://github.com/alicercelabs/alicercesdk-python/issues"
+Changelog = "https://github.com/alicercelabs/alicercesdk-python/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = ["pytest>=7.0", "pytest-cov>=4.0", "responses>=0.23"]
 
+[tool.hatch.version]
+path = "src/alicercelabs/_version.py"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/alicercelabs"]
+
+[tool.hatch.build.targets.sdist]
+exclude = ["/.github", "/tests/fixtures"]

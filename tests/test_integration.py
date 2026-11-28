@@ -4,9 +4,9 @@ exactly as a real caller would. Opt-in on two levels — the ``integration``
 marker (excluded by default via pytest.ini's ``addopts``) and the
 ALICERCELABS_INTEGRATION env var — because it registers and deletes a
 real throwaway account, creates and deletes real resources (KV keys, a
-queue, an Edge DB, a cron job, an uptime monitor, a deployed function, an
-API key), and makes real outbound calls the unit suite has no business
-making.
+queue, an Edge DB, two deployed functions, a cron job that runs one of
+them, an uptime monitor, an API key), and makes real outbound calls the
+unit suite has no business making.
 
     ALICERCELABS_INTEGRATION=1 pytest -m integration -v
 
@@ -32,6 +32,8 @@ import time
 import pytest
 
 from alicercelabs import AlicerceLabs
+
+CRON_FIXTURE = os.path.join(os.path.dirname(__file__), "fixtures", "cronjob", "cronjob.wasm")
 
 pytestmark = [
     pytest.mark.integration,
@@ -190,31 +192,52 @@ def test_edgedb(client):
 
 
 def test_cron(client):
-    job = client.cron.create(
-        name=f"sdk-integration-{client._test_suffix}",
-        schedule="0 0 1 1 *",
-        image_type="image",
-        image_source="alpine:latest",
-        command="echo oi",
-    )
-    job_id = str(job["id"])
+    # Cron jobs run a WASM function the same account already published,
+    # so the job needs a real function behind it. The fixture is committed
+    # prebuilt (see tests/fixtures/cronjob/main.go for how to rebuild it),
+    # since Python can't compile Go and this test shouldn't need a Go
+    # toolchain.
+    with open(CRON_FIXTURE, "rb") as f:
+        wasm = f.read()
+
+    name = f"sdk-integration-cron-{client._test_suffix}"
+    client.functions.deploy(name, wasm)
+    job_id = None
     try:
+        job = client.cron.create(
+            name=name,
+            schedule="0 0 1 1 *",
+            image_source=name,
+            command="--dry-run",
+            timeout_sec=30,
+        )
+        job_id = str(job["id"])
+        assert job["image_type"] == "function"
+        assert job["image_source"] == name
+
         client.cron.list()
+        assert any(str(j["id"]) == job_id for j in client.cron.iter_all())
         client.cron.get(job_id)
         # Update is PUT semantics (whole-resource replace), not a
-        # partial patch — every required field has to be present.
-        client.cron.update(
+        # partial patch: every required field has to be present.
+        updated = client.cron.update(
             job_id,
-            name=f"sdk-integration-{client._test_suffix}",
+            name=name,
             schedule="0 0 2 1 *",
-            image_type="image",
-            image_source="alpine:latest",
-            command="echo oi",
+            image_type="function",
+            image_source=name,
+            command="--dry-run",
+            timeout_sec=30,
         )
-        # Not calling trigger(): it would actually run the job's command.
+        assert updated["schedule"] == "0 0 2 1 *"
+        # Not calling trigger(): the run result only shows up in the
+        # panel's run history, which the SDK doesn't read, so there would
+        # be nothing to assert on.
         client.cron.worker_status()
     finally:
-        client.cron.delete(job_id)
+        if job_id is not None:
+            client.cron.delete(job_id)
+        client.functions.delete(name)
 
 
 def test_uptime(client):

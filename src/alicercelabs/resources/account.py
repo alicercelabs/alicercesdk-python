@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from .._client import _seg
+
 
 class Auth:
     def __init__(self, client) -> None:
@@ -16,8 +18,9 @@ class Auth:
 
     def register(self, username: str, email: str, password: str) -> dict[str, Any]:
         """Creates an account and returns ``{"user": {...}, "token": "..."}``.
-        Also stores the token on the client, so you can start calling
-        other APIs right away without a separate ``login()``."""
+        Also stores the token (a JWT, which expires) on the client, so you
+        can start calling other APIs right away. For a credential that
+        doesn't expire, follow up with ``client.account.api_keys.create()``."""
         result = self._client.request(
             "POST",
             "/api/v1/user/register",
@@ -27,19 +30,12 @@ class Auth:
         return result
 
     def login(self, username: str, password: str) -> str:
-        """Exchanges username/password for a token (HTTP Basic Auth under
-        the hood). Stores the token on the client and also returns it, in
-        case you want to persist it yourself for next time."""
-        import requests
-
-        resp = requests.request(
-            "POST",
-            self._client.api_base + "/api/v1/user/login",
-            auth=(username, password),
-            timeout=self._client.timeout,
-        )
-        self._client._raise_for_error(resp)
-        token = resp.json()["data"]["token"]
+        """Exchanges username/password for a JWT (HTTP Basic Auth under
+        the hood). Stores the token on the client and also returns it.
+        The JWT expires; for anything long-running, create an API key with
+        ``client.account.api_keys.create()`` and use that instead."""
+        result = self._client.request("POST", "/api/v1/user/login", auth=(username, password))
+        token = result["token"]
         self._client.api_key = token
         return token
 
@@ -71,7 +67,7 @@ class APIKeys:
 
     def revoke(self, key_id: int) -> None:
         self._client.request(
-            "DELETE", f"/api/v1/account/apikeys/{key_id}", base=self._client.account_base
+            "DELETE", f"/api/v1/account/apikeys/{_seg(key_id)}", base=self._client.account_base
         )
 
 

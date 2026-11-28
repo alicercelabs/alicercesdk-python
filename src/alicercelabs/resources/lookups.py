@@ -1,12 +1,15 @@
-"""IP, CEP, DNS, Email, SSL, Maps, Trust — the read-only lookup APIs. Every
-method here returns the already-unwrapped ``data`` dict from the response
-envelope. See https://alicercelabs.com.br/apis/{ip,cep,dns,email,ssl,maps,trust}
+"""The read-only lookup APIs (IP, CEP, CNPJ, DNS, Email, SSL, Maps, Trust
+and the Brazilian public datasets). Every method here returns the
+already-unwrapped ``data`` from the response envelope. See https://alicercelabs.com.br/apis/{ip,cep,dns,email,ssl,maps,trust}
 for the exact field names each one returns.
 """
 
 from __future__ import annotations
 
+import builtins
 from typing import Any
+
+from .._client import _seg
 
 
 def _ip_query_params(
@@ -48,7 +51,7 @@ class IP:
         """
         return self._client.request(
             "GET",
-            f"/api/v1/ip/{ip}",
+            f"/api/v1/ip/{_seg(ip)}",
             params=_ip_query_params(fields=fields, include_source_details=include_source_details, lang=lang),
         )
 
@@ -66,6 +69,12 @@ class IP:
             "/api/v1/ip/self",
             params=_ip_query_params(fields=fields, include_source_details=include_source_details, lang=lang),
         )
+
+    def self_ip(self) -> str:
+        """Only the caller's address, as a plain string (IPv4 or IPv6,
+        whichever the connection used). Cheaper to parse than ``self()``
+        when the profile isn't needed; same quota as ``self()``."""
+        return self._client.request_raw("GET", "/api/v1/ip/self/ip").content.decode().strip()
 
     def batch(
         self,
@@ -97,8 +106,11 @@ class CNPJ:
     def get(self, cnpj: str) -> dict[str, Any]:
         """Looks up a company by CNPJ, with or without punctuation
         ("33683111000280" or "33.683.111/0002-80"). ``meta.fonte`` in the
-        response says which source answered ("local" or "brasilapi")."""
-        return self._client.request("GET", f"/api/v1/cnpj/{cnpj}")
+        response says which source answered ("local" or "brasilapi").
+        Punctuation is stripped before the call, since the ``/`` in a
+        formatted CNPJ can't travel inside a URL path segment."""
+        digits = "".join(c for c in cnpj if c not in "./- ")
+        return self._client.request("GET", f"/api/v1/cnpj/{_seg(digits)}")
 
 
 class CPF:
@@ -108,7 +120,7 @@ class CPF:
     def get(self, cpf: str) -> dict[str, Any]:
         """Validates a CPF (with or without punctuation) and resolves
         its issuing fiscal region. Pure calculation, no external source."""
-        return self._client.request("GET", f"/api/v1/cpf/{cpf}")
+        return self._client.request("GET", f"/api/v1/cpf/{_seg(cpf)}")
 
 
 class Feriados:
@@ -118,7 +130,7 @@ class Feriados:
     def list(self, ano: int) -> list[dict[str, Any]]:
         """Brazil's national holidays (fixed and moveable) for a given
         year, 1900 through 2199."""
-        return self._client.request("GET", f"/api/v1/feriados/{ano}")
+        return self._client.request("GET", f"/api/v1/feriados/{_seg(ano)}")
 
 
 class DiasUteis:
@@ -143,7 +155,7 @@ class ISBN:
         """Looks up a book's metadata by ISBN-10 or ISBN-13, with or
         without hyphens. ``meta.fonte`` in the response says which
         source answered ("open-library" or "brasilapi")."""
-        return self._client.request("GET", f"/api/v1/isbn/{isbn}")
+        return self._client.request("GET", f"/api/v1/isbn/{_seg(isbn)}")
 
 
 class IBGE:
@@ -160,11 +172,11 @@ class IBGE:
 
     def estado(self, codigo: str) -> dict[str, Any]:
         """Looks up one state by sigla ("SP") or IBGE code ("35")."""
-        return self._client.request("GET", f"/api/v1/ibge/uf/{codigo}")
+        return self._client.request("GET", f"/api/v1/ibge/uf/{_seg(codigo)}")
 
     def municipios(self, uf: str) -> list[dict[str, Any]]:
         """Every municipality of a state (sigla, e.g. "SP")."""
-        return self._client.request("GET", f"/api/v1/ibge/municipios/{uf}")
+        return self._client.request("GET", f"/api/v1/ibge/municipios/{_seg(uf)}")
 
     def cnae_classes(self) -> list[dict[str, Any]]:
         """Every CNAE (business activity) class."""
@@ -172,7 +184,7 @@ class IBGE:
 
     def cnae(self, codigo: str) -> dict[str, Any]:
         """Looks up one CNAE class by code (e.g. "01113")."""
-        return self._client.request("GET", f"/api/v1/ibge/cnae/{codigo}")
+        return self._client.request("GET", f"/api/v1/ibge/cnae/{_seg(codigo)}")
 
 
 class Bancos:
@@ -183,7 +195,7 @@ class Bancos:
         """Looks up a bank by its numeric code (no leading zeros, e.g.
         "1" for Banco do Brasil). No fallback — the source is already
         the Central Bank's own."""
-        return self._client.request("GET", f"/api/v1/bancos/{codigo}")
+        return self._client.request("GET", f"/api/v1/bancos/{_seg(codigo)}")
 
     def list(self) -> list[dict[str, Any]]:
         """Every STR participant."""
@@ -197,7 +209,12 @@ class NCM:
     def get(self, codigo: str) -> dict[str, Any]:
         """Looks up an NCM code, with or without punctuation. No
         fallback — the source is already Siscomex's own."""
-        return self._client.request("GET", f"/api/v1/ncm/{codigo}")
+        return self._client.request("GET", f"/api/v1/ncm/{_seg(codigo)}")
+
+    def list(self) -> list[dict[str, Any]]:
+        """Every NCM code (around 10 thousand entries, one call). Fetch it
+        once and cache it on your side instead of calling per keystroke."""
+        return self._client.request("GET", "/api/v1/ncm") or []
 
 
 class OMS:
@@ -208,7 +225,12 @@ class OMS:
         """Looks up an ICD-10 code — a 3-character category ("A00") or
         a subcategory with or without a dot ("A000" or "A00.0"). No
         fallback — the source is already DATASUS's own."""
-        return self._client.request("GET", f"/api/v1/oms/cid10/{codigo}")
+        return self._client.request("GET", f"/api/v1/oms/cid10/{_seg(codigo)}")
+
+    def list(self) -> list[dict[str, Any]]:
+        """Every ICD-10 code with its name (``codigo``, ``nome``), one
+        call."""
+        return self._client.request("GET", "/api/v1/oms/cid10") or []
 
 
 class Cambio:
@@ -219,7 +241,7 @@ class Cambio:
         """Looks up a currency's PTAX rate on a date (YYYY-MM-DD).
         ``meta.fonte`` in the response says which source answered
         ("bcb" or "brasilapi")."""
-        return self._client.request("GET", f"/api/v1/cambio/{moeda}/{data}")
+        return self._client.request("GET", f"/api/v1/cambio/{_seg(moeda)}/{_seg(data)}")
 
     def moedas(self) -> list[dict[str, Any]]:
         """Every currency available for get()."""
@@ -232,17 +254,17 @@ class Taxas:
 
     def get(self, nome: str) -> dict[str, Any]:
         """An indicator's latest value ("selic", "cdi", "ipca" or "igpm")."""
-        return self._client.request("GET", f"/api/v1/taxas/{nome}")
+        return self._client.request("GET", f"/api/v1/taxas/{_seg(nome)}")
 
     def list(self) -> list[dict[str, Any]]:
         """The latest value of every known indicator."""
         return self._client.request("GET", "/api/v1/taxas")
 
-    def serie(self, nome: str, data_inicial: str, data_final: str) -> list[dict[str, Any]]:
+    def serie(self, nome: str, data_inicial: str, data_final: str) -> builtins.list[dict[str, Any]]:
         """An indicator's historical series between data_inicial and
         data_final (both YYYY-MM-DD, inclusive)."""
         return self._client.request(
-            "GET", f"/api/v1/taxas/{nome}/serie", params={"inicio": data_inicial, "fim": data_final}
+            "GET", f"/api/v1/taxas/{_seg(nome)}/serie", params={"inicio": data_inicial, "fim": data_final}
         )
 
 
@@ -254,7 +276,7 @@ class RegistroBR:
         """Evaluates whether a .br domain is available or already
         registered. ``meta.fonte`` says which source answered
         ("registro.br" or "brasilapi")."""
-        return self._client.request("GET", f"/api/v1/registrobr/{dominio}")
+        return self._client.request("GET", f"/api/v1/registrobr/{_seg(dominio)}")
 
 
 class PIX:
@@ -277,7 +299,7 @@ class CEP:
         response uses ``municipio``, not ``cidade``, for the city name —
         ``cidade`` is only a query parameter on ``search()``/
         ``neighborhoods()``, never a response field."""
-        return self._client.request("GET", f"/api/v1/cep/{cep}", params={"ddd": ddd or None})
+        return self._client.request("GET", f"/api/v1/cep/{_seg(cep)}", params={"ddd": ddd or None})
 
     def search(self, uf: str, cidade: str, logradouro: str) -> list[dict[str, Any]]:
         """Reverse lookup: street name -> CEPs, when you don't have the
@@ -300,7 +322,7 @@ class CEP:
         """Straight-line distance between two CEPs — or, with
         ``rota=True``, driving distance/duration too."""
         return self._client.request(
-            "GET", f"/api/v1/cep/distance/{origem}/{destino}", params={"rota": rota or None}
+            "GET", f"/api/v1/cep/distance/{_seg(origem)}/{_seg(destino)}", params={"rota": rota or None}
         )
 
     def bulk(self, ceps: list[str]) -> list[dict[str, Any]]:
@@ -319,7 +341,7 @@ class DNS:
     def lookup(self, domain: str) -> dict[str, Any]:
         """A, AAAA, NS, MX, TXT and CNAME records for a domain, plus an
         ads/NSFW blocklist check."""
-        return self._client.request("GET", f"/api/v1/dns/{domain}")
+        return self._client.request("GET", f"/api/v1/dns/{_seg(domain)}")
 
 
 class Email:
@@ -337,7 +359,7 @@ class SSL:
 
     def check(self, domain: str) -> dict[str, Any]:
         """Validity, issuer and SANs for a domain's TLS certificate."""
-        return self._client.request("GET", f"/api/v1/ssl/{domain}")
+        return self._client.request("GET", f"/api/v1/ssl/{_seg(domain)}")
 
 
 class Maps:
@@ -368,5 +390,5 @@ class Trust:
         malware history, domain age, and (for .br domains, or when you
         pass ``cnpj``) business registration status."""
         return self._client.request(
-            "GET", f"/api/v1/trust/{domain}", params={"cnpj": cnpj}
+            "GET", f"/api/v1/trust/{_seg(domain)}", params={"cnpj": cnpj}
         )

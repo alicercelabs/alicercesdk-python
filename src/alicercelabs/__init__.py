@@ -2,7 +2,7 @@
 
     from alicercelabs import AlicerceLabs
 
-    client = AlicerceLabs(api_key="alk_...")
+    client = AlicerceLabs(api_key="alk_...")  # API key from the panel
     address = client.cep.get("01310100")
     print(address["logradouro"])  # "Avenida Paulista"
 
@@ -14,12 +14,14 @@ Every product API is available as an attribute on the client — ``client.ip``,
 ``client.cron``, ``client.qrcode``, ``client.ssl``, ``client.kv``,
 ``client.uptime``, ``client.imagem``, ``client.maps``, ``client.queue``,
 ``client.templating``, ``client.edgedb``, ``client.functions``,
-``client.trust`` — plus account management under ``client.auth``
+``client.trust``, plus account management under ``client.auth``
 (register/login/profile) and ``client.account`` (API keys, usage
 analytics).
 
-No token yet? ``client.auth.register(...)`` or ``client.auth.login(...)``
-both store the resulting token on the client automatically.
+The lookup APIs also answer without any credential, on a smaller quota.
+``client.auth.register(...)``/``login(...)`` store a JWT on the client,
+which expires; ``client.account.api_keys.create(...)`` gives a key that
+doesn't.
 """
 
 from __future__ import annotations
@@ -27,13 +29,18 @@ from __future__ import annotations
 from ._client import BaseClient, BinaryResponse
 from ._exceptions import (
     AlicerceLabsError,
+    APIConnectionError,
+    APITimeoutError,
     AuthenticationError,
+    ForbiddenError,
     NotFoundError,
+    QuotaExceededError,
     RateLimitError,
     ServerError,
     ServiceUnavailableError,
     ValidationError,
 )
+from ._version import __version__
 from .resources.account import Account, Auth
 from .resources.compute import Functions
 from .resources.jobs import Cron, UpTime
@@ -62,14 +69,17 @@ from .resources.lookups import (
 from .resources.media import Imagem, QRCode, Templating
 from .resources.storage import KV, EdgeDB, Queue
 
-__version__ = "0.1.0"
-
 __all__ = [
+    "__version__",
     "AlicerceLabs",
     "BinaryResponse",
     "AlicerceLabsError",
+    "APIConnectionError",
+    "APITimeoutError",
     "AuthenticationError",
+    "ForbiddenError",
     "NotFoundError",
+    "QuotaExceededError",
     "RateLimitError",
     "ServiceUnavailableError",
     "ServerError",
@@ -82,15 +92,26 @@ class AlicerceLabs(BaseClient):
     session; every API is a namespaced attribute on it.
 
     Args:
-        api_key: Your token (JWT from login/register) or a static API key
-            (``alk_...`` from the panel). Optional at construction time if
-            you're about to call ``client.auth.register()``/``login()``.
-        api_base: Override the product API host — defaults to
+        api_key: An API key (``alk_...``, created in the panel or with
+            ``client.account.api_keys.create()``). A JWT from
+            login/register also works, but expires. Optional: the lookup
+            APIs answer without one, on a smaller quota.
+        api_base: Override the product API host, defaults to
             ``https://api.alicercelabs.com.br``. Only needed for local
             development against a self-hosted instance.
-        account_base: Override the panel/account API host — defaults to
+        account_base: Override the panel/account API host, defaults to
             ``https://app.alicercelabs.com.br``.
-        timeout: Request timeout in seconds, applied to every call.
+        timeout: Request timeout in seconds, applied to every attempt.
+        session: A ``requests.Session`` to reuse (proxies, custom TLS,
+            adapters). Every call goes through it, login included.
+        max_retries: Extra attempts after a connection error or a
+            502/503/504 on GET/PUT/DELETE, and after a 429 on any method.
+            Defaults to 2; ``0`` turns retries off.
+        max_retry_wait: Longest wait, in seconds, before a retry. A
+            ``Retry-After`` above this isn't waited out: the error is
+            raised with ``retry_after`` set. Defaults to 5.
+        user_agent: Appended to the SDK's own ``User-Agent``
+            (``alicercelabs-python/<version> ...``), e.g. ``"meuapp/1.2"``.
     """
 
     def __init__(self, api_key: str | None = None, **kwargs) -> None:
