@@ -68,7 +68,7 @@ Um atributo por API, todos no mesmo client:
 | `client.dns` | Consulta DNS |
 | `client.email` | Verificação de email |
 | `client.ssl` | Checagem de certificado |
-| `client.maps` | Geocodificação e rotas |
+| `client.maps` | Geocodificação e rotas. O `reverse` é o equivalente do Geolocation da BrasilAPI |
 | `client.trust` | Score de confiabilidade |
 | `client.kv` | Armazenamento chave-valor |
 | `client.queue` | Filas FIFO |
@@ -261,6 +261,16 @@ client = AlicerceLabs(
 `account_base` existe separado de `api_base` porque API keys e analytics de uso vivem no backend do painel, não no host das APIs de produto. O SDK já manda cada chamada pro host certo.
 
 Toda requisição sai com `User-Agent: alicercelabs-python/<versão> (python/<versão>; <sistema>)`. Parâmetro de path (chave do KV, nome de fila, domínio etc.) vai escapado, então `kv.delete("cache#1")` apaga `cache#1`, e não `cache`.
+
+## Versões e compatibilidade
+
+| | |
+|---|---|
+| SDK | 0.2.0, o que mudou em cada versão está no [CHANGELOG](CHANGELOG.md) |
+| Python | 3.9 a 3.13 (o CI roda as cinco) |
+| API | `/api/v1` |
+
+Enquanto o SDK estiver em 0.x, versão menor pode quebrar compatibilidade, e o que quebra fica escrito no CHANGELOG. Cada versão é uma tag `vX.Y.Z`; pra fixar uma, `pip install git+https://github.com/alicercelabs/alicercesdk-python@vX.Y.Z`.
 
 ## Desenvolvimento
 

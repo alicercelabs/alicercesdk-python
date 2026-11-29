@@ -1,6 +1,6 @@
 # Changelog
 
-Versões seguem [semver](https://semver.org/lang/pt-BR/). Enquanto for 0.x, versão menor pode quebrar compatibilidade, e quando quebrar fica escrito aqui.
+Versões seguem [semver](https://semver.org/lang/pt-BR/). Enquanto for 0.x, versão menor pode quebrar compatibilidade, e quando quebrar fica escrito aqui. A tag de cada versão é `vX.Y.Z`, e é ela que vai no `pip install git+https://github.com/alicercelabs/alicercesdk-python@vX.Y.Z`.
 
 ## Não lançado
 
@@ -18,6 +18,7 @@ Quebra compatibilidade:
 
 Novo:
 
+- APIs: CNPJ, CPF, Feriados, Dias Úteis, ISBN, IBGE, Bancos, NCM, OMS, Câmbio, Taxas, Registro BR e PIX. `qrcode.pix()` e `ip.batch()`.
 - Exceções `QuotaExceededError` (413, cota de armazenamento do KV e da Queue), `ForbiddenError` (403), `APIConnectionError` e `APITimeoutError`, todas herdando de `AlicerceLabsError`. Corpo 2xx que não é JSON também levanta `AlicerceLabsError`.
 - `retry_after` em toda exceção, preenchido sempre que a resposta trouxe `Retry-After`, inclusive no 503 das rotas caras.
 - Retry com backoff e jitter (`max_retries`, `max_retry_wait`): erro de conexão e 502/503/504 em GET/PUT/DELETE, e 429 em qualquer método, sem nunca esperar mais que `max_retry_wait`.
